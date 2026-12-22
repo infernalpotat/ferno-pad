@@ -42,7 +42,8 @@ Text decode(const QByteArray &bytes) {
         fmt.newline = text.contains("\r\n") ? "\r\n" : "\r";
         text.replace(fmt.newline, "\n");
     }
-    if (encode(text, fmt) != bytes)
+    // A lone CR can survive CRLF normalization and still re-encode identically.
+    if (text.contains('\r') || encode(text, fmt) != bytes)
         throw Problem{QObject::tr(
             "Mixed line endings or unsupported encoding. Convert a copy before editing.")};
     return {text, fmt};

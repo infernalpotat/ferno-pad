@@ -149,12 +149,16 @@ bool Window::record(Page *omit) {
         if (at(i) != omit)
             order << at(i)->path();
     auto active = current() && current() != omit ? current()->path() : order.value(0);
-    if (order == session.tabs && active == session.active && history == session.recent)
+    // A failed directory sync can leave the newer selection on disk.
+    if (!sessionSavePending && order == session.tabs && active == session.active &&
+        history == session.recent)
         return true;
     try {
         session.saveTabs(order, active, history);
+        sessionSavePending = false;
         return true;
     } catch (const Problem &e) {
+        sessionSavePending = true;
         report(QCoreApplication::translate("Window", "Session not saved. %1").arg(e.message));
         return false;
     }

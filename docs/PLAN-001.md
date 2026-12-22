@@ -96,3 +96,9 @@ An additional offscreen run with the Breeze style passed the suggestion and appe
 Reproduced on `b023e1e`. Breeze requested an empty default menu bar above the custom title strip. Shared menu padding gave that bar four pixels of height. The test also measured the empty bar. Requesting the same bar with Fusion reproduced the offset. Scoped padding to the visible command row and targeted that row in menu tests. The layout test checks the top edge before and after requesting the default bar, along with the existing tab, menu and editor order.
 
 All 30 results passed with Breeze on GCC and Clang, with the default style, and at 150% with Breeze and Fusion. Critical coverage thresholds passed. Inspected the Breeze preview. Layout, title controls, keyboard navigation and appearance passed in an isolated virtual KWin Wayland session with Breeze. The temporary session reported desktop portal and PipeWire warnings. These checks did not use the file portal.
+
+## Pre-release file and session review
+
+The owner approved two scoped corrections from independent review. Tests reproduced both issues with disposable files. A mix of CRLF and lone CR survived the encoding round trip, allowing Save As to replace a destination that the editor could not reopen reliably. Reject residual CR after normalization before creating the backup or writing the destination. A failed directory sync could leave an outdated active tab on disk. A pending session write now bypasses the unchanged-state shortcut until it succeeds. No storage format changed.
+
+The new tests failed before the fixes. Both builds passed 31 Qt Test results with all critical coverage floors met. The offscreen test checks the modal warning and skips its unsupported native sizing event. The actual dialog, file guards and UI also passed in an isolated virtual KWin session. The same host portal registration warning occurred during keyboard testing.

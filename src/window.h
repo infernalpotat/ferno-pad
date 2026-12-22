@@ -25,6 +25,7 @@ class Window : public QMainWindow {
     QMenu *recent = nullptr;
     std::unique_ptr<QPrinter> printer;
     bool restoring = true;
+    bool sessionSavePending = false;
     int untitled = 0;
     QStringList history;
     void menus();

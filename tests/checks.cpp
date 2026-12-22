@@ -7,6 +7,7 @@
 #include <QLayout>
 #include <QMenu>
 #include <QMenuBar>
+#include <QMessageBox>
 #include <QPushButton>
 #include <QStatusBar>
 #include <QTabBar>
@@ -19,6 +20,10 @@ namespace {
 // The offscreen backend has no window manager to negotiate dialog size hints.
 struct OffscreenDialogs : QObject {
     bool eventFilter(QObject *target, QEvent *event) override {
+        // QMessageBox sets a fixed platform window size in showEvent even without a layout.
+        // Let the offscreen test inspect and dismiss the modal without native sizing.
+        if (event->type() == QEvent::Show && qobject_cast<QMessageBox *>(target))
+            return true;
         if (event->type() == QEvent::Polish) {
             auto *dialog = qobject_cast<QDialog *>(target);
             if (dialog && dialog->layout())
@@ -534,6 +539,35 @@ class Checks : public QObject {
         QVERIFY(QFileInfo::exists(blank));
         QCOMPARE(readFile(blank).bytes, "unrelated");
     }
+    void restoreSelectionAfterSyncFailure() {
+        OffscreenDialogs sizing;
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        QString selected;
+        {
+            Window w(paths);
+            w.newTab();
+            auto *tabs = w.findChild<QTabBar *>();
+            selected = w.current()->path();
+            bool warned = false;
+            {
+                QScopedValueRollback<Fault> injection(fault, DirectorySync);
+                QTimer::singleShot(0, &w, [&] {
+                    auto *dialog = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                    QVERIFY(dialog);
+                    warned = dialog->text().contains("Session not saved");
+                    dialog->accept();
+                });
+                tabs->setCurrentIndex(0);
+            }
+            QVERIFY(warned);
+            tabs->setCurrentIndex(1);
+            QCOMPARE(w.current()->path(), selected);
+            QVERIFY(w.close());
+        }
+        Session restored(paths);
+        QCOMPARE(restored.active, selected);
+    }
     void postCommitRetry() {
         QTemporaryDir root;
         Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
@@ -568,6 +602,11 @@ class Checks : public QObject {
         Page page(writer, draft, {});
         QVERIFY_THROWS_EXCEPTION(Problem, page.saveAs(dest, binary, root.filePath("backup")));
         QCOMPARE(readFile(dest), binary);
+        const auto mixed = store(dest, binary, "a\r\nb\rc");
+        QVERIFY_THROWS_EXCEPTION(Problem, page.saveAs(dest, mixed, root.filePath("backup")));
+        QCOMPARE(readFile(dest), mixed);
+        QVERIFY(!QFileInfo::exists(root.filePath("backup")));
+        QCOMPARE(page.path(), draft);
     }
     void saveAsLifecycle() {
         QTemporaryDir root;
@@ -884,8 +923,9 @@ class Checks : public QObject {
             const auto doc = decode(data);
             QCOMPARE(encode(doc.text, doc.format), data);
         }
-        for (QByteArray invalid : {QByteArray("\xff"), QByteArray("a\n\r\n"), QByteArray(1, 0),
-                                   QByteArray::fromHex("fffe41")})
+        for (QByteArray invalid :
+             {QByteArray("\xff"), QByteArray("a\n\r\n"), QByteArray("a\r\nb\rc"), QByteArray(1, 0),
+              QByteArray::fromHex("fffe41")})
             QVERIFY_THROWS_EXCEPTION(Problem, decode(invalid));
     }
     void saves() {
