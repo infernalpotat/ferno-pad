@@ -104,6 +104,7 @@ void Window::menus() {
                     });
 
     auto *view = menuBar()->addMenu(QCoreApplication::translate("Window", "&View"));
+    themeMenu(view);
     auto *wrap =
         view->addAction(QCoreApplication::translate("Window", "Word wrap"), QKeySequence("Alt+Z"),
                         this, [this] { preferences(session.theme, !session.wrap, session.fonts); });

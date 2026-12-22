@@ -1,0 +1,27 @@
+{
+    "app-id": "local.notepad.Editor",
+    "runtime": "org.kde.Platform",
+    "runtime-version": "6.11",
+    "sdk": "org.kde.Sdk",
+    "command": "linux-notepad",
+    "finish-args": ["--socket=wayland", "--socket=fallback-x11", "--share=ipc"],
+    "modules": [
+        {
+            "name": "linux-notepad",
+            "buildsystem": "simple",
+            "build-commands": [
+                "qmake6 notepad.pro PREFIX=/app",
+                "make -j$FLATPAK_BUILDER_N_JOBS",
+                "make install"
+            ],
+            "sources": [
+                {"type":"dir", "path":"../src", "dest":"src"},
+                {"type":"file", "path":"../main.cpp"},
+                {"type":"file", "path":"../common.pri"},
+                {"type":"file", "path":"../notepad.pro"},
+                {"type":"file", "path":"local.notepad.Editor.desktop", "dest":"packaging"},
+                {"type":"file", "path":"local.notepad.Editor.svg", "dest":"packaging"}
+            ]
+        }
+    ]
+}

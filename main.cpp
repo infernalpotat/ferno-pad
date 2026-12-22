@@ -5,6 +5,7 @@
 int main(int argc, char **argv) {
     QApplication app(argc, argv);
     app.setApplicationName("Linux Notepad");
+    app.setDesktopFileName("local.notepad.Editor");
     try {
         Window window(Locations::desktop());
         for (const auto &name : app.arguments().mid(1))

@@ -30,3 +30,23 @@ Edit ordinary local files in trusted directories. Support covers UTF-8, optional
 | Document fonts, wrapping and theme | `~/.config` |
 
 If the app reports incompatible state, stop it and preserve all three directories. Copy draft files elsewhere before opening them. Restore known-good metadata only after keeping the damaged files. If another instance owns the lock, use its File menu. Do not delete a live lock.
+
+## Themes and packaging
+
+Use the top-right selector or **View → Theme** to choose Light, Charcoal, Midnight, Forest or Paper. Font choices are saved by file path and follow a draft through Save As.
+
+For a native build without the test tools, start in the checkout and run the following commands.
+
+```sh
+mkdir -p build/app
+cd build/app
+qmake6 ../../notepad.pro PREFIX=/usr
+make -j4
+./linux-notepad
+```
+
+For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build directory. Keep the staged files together. The binary depends on the local Qt libraries. Rebuild against the target distribution's development packages. The Standard checks also require `desktop-file-validate` and `xmllint`.
+
+The [Flatpak recipe](packaging/local.notepad.Editor.json) is for local testing with Flatpak Builder and the KDE 6.11 SDK and runtime already available. From the repository root, use `flatpak-builder build/flatpak packaging/local.notepad.Editor.json` with an unused output directory. The recipe does not request general home or network access. Verify file portal access, Save As, replacement, reopening and printing before relying on that sandbox. No Flatpak package or multi-distribution support has been verified yet.
+
+See [architecture, testing and diagnostics](docs/ARCHITECTURE.md) for the save workflow and check details.

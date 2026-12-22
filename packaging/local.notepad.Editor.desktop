@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Linux Notepad
+Comment=Edit plain text in automatically saved tabs
+Exec=linux-notepad %F
+Icon=local.notepad.Editor
+Terminal=false
+Categories=Utility;TextEditor;
+MimeType=text/plain;
+StartupNotify=true

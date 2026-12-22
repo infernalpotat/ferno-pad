@@ -6,8 +6,9 @@ mkdir -p build
 home=$(mktemp -d "$root/build/home.XXXXXXXX")
 trap 'rm -rf -- "$home"' EXIT
 export HOME=$home XDG_CONFIG_HOME=$home/config XDG_DATA_HOME=$home/data XDG_STATE_HOME=$home/state XDG_CACHE_HOME=$home/cache XDG_RUNTIME_DIR=$home QT_QPA_PLATFORM=offscreen
+unset NOTEPAD_CRASH_FIXTURE
 ulimit -c 0
-clang-format --dry-run --Werror src/*.{cpp,h} tests/*.cpp
+clang-format --dry-run --Werror main.cpp src/*.{cpp,h} tests/*.cpp
 python3 -IB - <<'PY'
 import pathlib,re
 for path in pathlib.Path().glob('**/*.md'):
@@ -29,12 +30,29 @@ build() (
     make -sj8
 )
 build app ../../notepad.pro
+make -s -C build/app install INSTALL_ROOT="$home/staged"
+test -x "$home/staged/usr/bin/linux-notepad"
+desktop-file-validate "$home/staged/usr/share/applications/local.notepad.Editor.desktop"
+xmllint --noout --nonet "$home/staged/usr/share/icons/hicolor/scalable/apps/local.notepad.Editor.svg"
+python3 -IB -m json.tool packaging/local.notepad.Editor.json >/dev/null
 build test ../../tests/checks.pro
 build/test/checks
 if [[ ${1:-} == full ]]; then
     build coverage -spec linux-clang ../../tests/checks.pro CONFIG+=coverage CONFIG+=debug
     cd build/coverage
+    unset NOTEPAD_TEST_PREVIEWS
     LLVM_PROFILE_FILE=run.profraw ./checks
     llvm-profdata merge -sparse run.profraw -o run.profdata
     llvm-cov report ./checks -instr-profile=run.profdata "$root/src"
+    llvm-cov export ./checks -instr-profile=run.profdata -summary-only "$root/src" > coverage.json
+    python3 -IB - <<'PY'
+import json,pathlib
+results=json.loads(pathlib.Path("coverage.json").read_text())["data"][0]["files"]
+summaries={pathlib.Path(item["filename"]).name:item["summary"] for item in results}
+for name in ["format.cpp","storage.cpp","session.cpp","page.cpp"]:
+    for metric,threshold in [("lines",95),("branches",90)]:
+        result=summaries[name][metric]["percent"]
+        if result < threshold:
+            raise SystemExit(f"{name} {metric} at {result:.2f}% below {threshold}%")
+PY
 fi

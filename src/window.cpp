@@ -1,8 +1,10 @@
 #include "window.h"
 #include <QCloseEvent>
 #include <QCoreApplication>
+#include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QPushButton>
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTextBlock>
@@ -23,11 +25,12 @@ Window::Window(Locations locations) : session(std::move(locations)), history(ses
     layout->addWidget(search);
     layout->addWidget(tabs);
     tabs->setMovable(true);
-    tabs->setTabsClosable(true);
+    tabs->tabBar()->setDrawBase(false);
     tabs->setDocumentMode(true);
     tabs->setElideMode(Qt::ElideMiddle);
     tabs->setAccessibleName(QCoreApplication::translate("Window", "Documents"));
     auto *plus = new QToolButton;
+    plus->setObjectName("newTab");
     plus->setText("+");
     plus->setToolTip(QCoreApplication::translate("Window", "New tab (Ctrl+T)"));
     plus->setAccessibleName(QCoreApplication::translate("Window", "New tab"));
@@ -133,6 +136,14 @@ void Window::add(const QString &path) {
     connect(page, &Page::cursorPositionChanged, this, &Window::refresh);
     connect(page, &Page::selectionChanged, this, &Window::refresh);
     int i = tabs->addTab(page, page->windowTitle());
+    auto *closeButton = new QToolButton;
+    closeButton->setText("×");
+    closeButton->setObjectName("closeTab");
+    closeButton->setAccessibleName(QCoreApplication::translate("Window", "Close tab"));
+    closeButton->setToolTip(QCoreApplication::translate("Window", "Close tab (Ctrl+W)"));
+    tabs->tabBar()->setTabButton(i, QTabBar::RightSide, closeButton);
+    connect(closeButton, &QToolButton::clicked, page,
+            [this, page] { closeTab(tabs->indexOf(page)); });
     labels();
     tabs->setCurrentIndex(i);
     refresh();
@@ -178,12 +189,13 @@ void Window::saveAs() {
         std::optional<Version> expected;
         if (QFileInfo::exists(path)) {
             expected = readFile(path);
-            if (QMessageBox::question(
-                    this, QCoreApplication::translate("Window", "Replace file?"),
-                    QCoreApplication::translate("Window", "Replace the existing file %1?")
-                        .arg(QFileInfo(path).fileName()),
-                    QMessageBox::Yes | QMessageBox::Cancel,
-                    QMessageBox::Cancel) != QMessageBox::Yes)
+            QMessageBox confirm(
+                QMessageBox::Question, QCoreApplication::translate("Window", "Replace file?"),
+                QCoreApplication::translate("Window", "Replace the existing file %1?").arg(path),
+                QMessageBox::Yes | QMessageBox::Cancel, this);
+            confirm.setTextFormat(Qt::PlainText);
+            confirm.setDefaultButton(QMessageBox::Cancel);
+            if (confirm.exec() != QMessageBox::Yes)
                 return;
         }
         saveTo(path, expected);
@@ -259,20 +271,35 @@ bool Window::saveAll(bool retry) {
 }
 void Window::closeTab(int index) {
     auto *page = at(index);
+    if (!page)
+        return;
     if (!page->flush()) {
         tabs->setCurrentWidget(page);
         return;
     }
     const bool draft = session.isDraft(page->path());
     if (draft && !page->document()->isEmpty()) {
-        auto answer = QMessageBox::warning(
-            this, QCoreApplication::translate("Window", "Close draft"),
-            QCoreApplication::translate(
-                "Window", "Save this draft as a file or discard its text permanently?"),
-            QMessageBox::Save | QMessageBox::Discard | QMessageBox::Cancel, QMessageBox::Cancel);
-        if (answer == QMessageBox::Cancel)
+        QDialog prompt(this);
+        prompt.setWindowTitle(QCoreApplication::translate("Window", "Close draft"));
+        auto *layout = new QVBoxLayout(&prompt);
+        auto *question =
+            new QLabel(QCoreApplication::translate(
+                           "Window", "Save %1 as a file or discard its text permanently?")
+                           .arg(page->windowTitle()));
+        question->setTextFormat(Qt::PlainText);
+        layout->addWidget(question);
+        auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Discard |
+                                             QDialogButtonBox::Cancel);
+        layout->addWidget(buttons);
+        buttons->button(QDialogButtonBox::Cancel)->setDefault(true);
+        connect(buttons, &QDialogButtonBox::clicked, &prompt,
+                [&prompt, buttons](QAbstractButton *button) {
+                    prompt.done(buttons->standardButton(button));
+                });
+        auto answer = prompt.exec();
+        if (answer != QDialogButtonBox::Discard && answer != QDialogButtonBox::Save)
             return;
-        if (answer == QMessageBox::Save) {
+        if (answer == QDialogButtonBox::Save) {
             tabs->setCurrentWidget(page);
             saveAs();
             if (session.isDraft(page->path()))

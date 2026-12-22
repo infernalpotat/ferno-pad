@@ -21,6 +21,8 @@ class Window : public QMainWindow {
     int untitled = 0;
     QStringList history;
     void menus();
+    void themeMenu(QMenu *view);
+    void applyTheme();
     void labels();
     void refresh();
     void report(const QString &message);

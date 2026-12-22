@@ -2,6 +2,10 @@
 #include "session.h"
 #include "storage.h"
 #include "window.h"
+#include <QDialogButtonBox>
+#include <QFileDialog>
+#include <QLayout>
+#include <QPushButton>
 #include <QTabBar>
 #include <QtTest>
 #include <sys/stat.h>
@@ -77,6 +81,215 @@ ssize_t __wrap_write(int fd, const void *buf, size_t size) {
 class Checks : public QObject {
     Q_OBJECT
   private slots:
+    void cancelAndDiscard() {
+        // The offscreen backend has no window manager to negotiate dialog size hints.
+        struct OffscreenDialogs : QObject {
+            bool eventFilter(QObject *target, QEvent *event) override {
+                if (event->type() == QEvent::Polish) {
+                    auto *dialog = qobject_cast<QDialog *>(target);
+                    if (dialog && dialog->layout())
+                        dialog->layout()->setSizeConstraint(QLayout::SetNoConstraint);
+                }
+                return false;
+            }
+        } sizing;
+        if (QApplication::platformName() == "offscreen")
+            qApp->installEventFilter(&sizing);
+        QTemporaryDir dir;
+        Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        auto *page = w.current();
+        auto path = page->path();
+        page->setPlainText("keep");
+        QVERIFY(page->flush());
+        auto *tabs = w.findChild<QTabWidget *>();
+        auto choose = [&](QDialogButtonBox::StandardButton choice) {
+            QTimer::singleShot(0, this, [choice] {
+                auto *box = QApplication::activeModalWidget()->findChild<QDialogButtonBox *>();
+                QVERIFY(box);
+                if (choice == QDialogButtonBox::Save)
+                    QTimer::singleShot(0, box->parent(), [] {
+                        auto *picker =
+                            qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+                        QVERIFY(picker);
+                        picker->reject();
+                    });
+                box->button(choice)->click();
+            });
+            tabs->tabCloseRequested(0);
+        };
+        choose(QDialogButtonBox::Cancel);
+        QCOMPARE(w.current(), page);
+        choose(QDialogButtonBox::Save);
+        QCOMPARE(w.current(), page);
+        QCOMPARE(readFile(path).bytes, "keep");
+        choose(QDialogButtonBox::Discard);
+        QVERIFY(w.current() != page);
+        QVERIFY(!QFileInfo::exists(path));
+        QVERIFY(w.close());
+    }
+    void partialSaveAll() {
+        QTemporaryDir dir;
+        Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        auto *first = w.current();
+        auto path = first->path();
+        store(path, readFile(path), "external");
+        first->setPlainText("local");
+        w.newTab();
+        auto good = w.current()->path();
+        w.current()->setPlainText("other edit");
+        for (auto *item : w.findChildren<QAction *>())
+            if (item->text() == "Save all")
+                item->trigger();
+        QCOMPARE(w.current(), first);
+        QVERIFY(!first->error().isEmpty());
+        QCOMPARE(readFile(good).bytes, "other edit");
+        QCOMPARE(readFile(path).bytes, "external");
+        QVERIFY(w.saveTo(dir.filePath("copy.txt"), {}));
+        QVERIFY(w.close());
+    }
+    void backupSyncRetry() {
+        QTemporaryDir root;
+        const auto path = root.filePath("named");
+        const auto backup = root.filePath("before");
+        const auto original = store(path, {}, "start");
+        Writer writer;
+        Page page(writer, path, backup);
+        failWorkerSync = true;
+        page.setPlainText("updated");
+        auto ok = page.flush();
+        failWorkerSync = false;
+        QVERIFY(!ok);
+        QCOMPARE(readFile(path), original);
+        QVERIFY(page.flush(true));
+        QCOMPARE(readFile(path).bytes, "updated");
+        QCOMPARE(readFile(backup).bytes, "start");
+    }
+    void crashRecovery() {
+        const auto childRoot = qEnvironmentVariable("NOTEPAD_CRASH_FIXTURE");
+        if (!childRoot.isEmpty()) {
+            Window w({childRoot + "/data", childRoot + "/state", childRoot + "/config"});
+            w.current()->insertPlainText("first");
+            w.newTab();
+            w.current()->insertPlainText("second");
+            for (auto *page : w.findChildren<Page *>())
+                QVERIFY(page->flush());
+            std::_Exit(0);
+        }
+        QTemporaryDir dir;
+        QProcess process;
+        auto env = QProcessEnvironment::systemEnvironment();
+        env.insert("NOTEPAD_CRASH_FIXTURE", dir.path());
+        process.setProcessEnvironment(env);
+        process.start(QCoreApplication::applicationFilePath(), {"crashRecovery"});
+        QVERIFY(process.waitForFinished());
+        QCOMPARE(process.exitStatus(), QProcess::NormalExit);
+        QCOMPARE(process.exitCode(), 0);
+        Window restored({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        QCOMPARE(restored.current()->content(), "second");
+        restored.findChild<QTabWidget *>()->setCurrentIndex(0);
+        QCOMPARE(restored.current()->content(), "first");
+        QVERIFY(restored.close());
+    }
+    void keyboard() {
+        QTemporaryDir dir;
+        Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        w.layout()->setSizeConstraint(QLayout::SetNoConstraint);
+        w.show();
+        QApplication::processEvents();
+        auto *page = w.current();
+        QTest::keyClicks(page, "testing");
+        QTest::keyClick(page, Qt::Key_F, Qt::ControlModifier);
+        auto *input = qobject_cast<QLineEdit *>(QApplication::focusWidget());
+        QVERIFY(input);
+        QTest::keyClicks(input, "test");
+        QTest::keyClick(input, Qt::Key_Return);
+        QCOMPARE(page->textCursor().selectedText(), "test");
+        QTest::keyClick(input, Qt::Key_Escape);
+        QVERIFY(page->hasFocus());
+        QTest::keyClick(page, Qt::Key_T, Qt::ControlModifier);
+        QVERIFY(w.current() != page);
+        QTest::keyClick(w.current(), Qt::Key_Tab, Qt::ControlModifier);
+        QCOMPARE(w.current(), page);
+        QTest::keyClick(page, Qt::Key_H, Qt::ControlModifier);
+        QVERIFY(w.findChildren<QLineEdit *>().size() >= 2);
+        QTest::keyClick(QApplication::focusWidget(), Qt::Key_Escape);
+        QVERIFY(w.close());
+    }
+    void recoveryAndSameName() {
+        QTemporaryDir dir;
+        Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        QVERIFY(QDir(dir.path()).mkdir("other"));
+        const QString a = dir.filePath("a.txt"), b = dir.filePath("other/a.txt");
+        store(a, {}, "before");
+        store(b, {}, "another");
+        w.openFile(a);
+        auto *page = w.current();
+        w.openFile(b);
+        auto *tabs = w.findChild<QTabWidget *>();
+        QVERIFY(tabs->tabText(1) != tabs->tabText(2));
+        w.openFile(a);
+        QCOMPARE(w.current(), page);
+        page->setPlainText("now");
+        QVERIFY(page->flush());
+        for (auto *item : w.findChildren<QAction *>())
+            if (item->text() == "Open pre-edit copy")
+                item->trigger();
+        QVERIFY(w.current() != page);
+        QCOMPARE(w.current()->content(), "before");
+        QVERIFY(w.current()->backup().isEmpty());
+        QCOMPARE(readFile(a).bytes, "now");
+        QVERIFY(w.close());
+    }
+    void appearance() {
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        QString draft;
+        {
+            Window w(paths);
+            draft = w.current()->path();
+            w.current()->setPlainText("Field notes\n\nWalk north along the coast.\nBring a "
+                                      "notebook and a pencil.\n\nMeet by the lighthouse at 9.\n");
+            w.newTab();
+            w.current()->setPlainText("Second");
+            w.findChild<QTabWidget *>()->setCurrentIndex(0);
+            const auto content = w.current()->content();
+            for (QString name : {"Light", "Midnight", "Forest", "Paper", "Charcoal"}) {
+                auto *action = w.findChild<QAction *>("theme-" + name);
+                QVERIFY(action);
+                action->trigger();
+                QCOMPARE(w.current()->content(), content);
+                QVERIFY(action->isChecked());
+                if (qEnvironmentVariableIsSet("NOTEPAD_TEST_PREVIEWS")) {
+                    w.resize(820, 480);
+                    w.layout()->setSizeConstraint(QLayout::SetNoConstraint);
+                    w.show();
+                    QApplication::processEvents();
+                    QVERIFY(w.current()->flush());
+                    QApplication::processEvents();
+                    QVERIFY(w.grab().save("build/" + name + ".png"));
+                }
+            }
+            QPrinter printer;
+            printer.setOutputFormat(QPrinter::PdfFormat);
+            printer.setOutputFileName(root.filePath("printed.pdf"));
+            w.current()->print(&printer);
+            QVERIFY(readFile(printer.outputFileName()).bytes.startsWith("%PDF"));
+            QVERIFY(w.close());
+        }
+        {
+            Session s(paths);
+            QCOMPARE(s.theme, "Charcoal");
+            QFont font("Monospace", 19);
+            s.savePreferences(s.theme, {{draft, font.toString()}}, true);
+        }
+        {
+            Window w(paths);
+            QCOMPARE(w.current()->baseFont.pointSize(), 19);
+            w.findChild<QTabWidget *>()->setCurrentIndex(1);
+            QCOMPARE(w.current()->baseFont.pointSize(), 12);
+            QVERIFY(w.close());
+        }
+    }
     void changedDraft() {
         QTemporaryDir root;
         Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};

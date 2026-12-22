@@ -15,7 +15,7 @@ Writer::~Writer() {
 std::future<Version> Writer::submit(std::function<Version()> operation) {
     auto task = std::make_shared<std::packaged_task<Version()>>(std::move(operation));
     auto result = task->get_future();
-    QMetaObject::invokeMethod(worker, [task] { (*task)(); }, Qt::QueuedConnection);
+    QTimer::singleShot(0, worker, [task] { (*task)(); });
     return result;
 }
 namespace {
@@ -23,7 +23,13 @@ void preserve(const QString &before, const Version &original) {
     std::optional<Version> previous;
     if (QFileInfo::exists(before))
         previous = readFile(before);
-    store(before, previous, original.bytes);
+    try {
+        store(before, previous, original.bytes);
+    } catch (const Unsynced &) {
+        throw Problem{QCoreApplication::translate(
+            "Page", "The disk did not confirm the recovery copy. Your original is unchanged. Retry "
+                    "Save or use Save As.")};
+    }
 }
 } // namespace
 Page::Page(Writer &executor, QString path, QString backup)
