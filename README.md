@@ -54,3 +54,7 @@ For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build
 The [Flatpak recipe](packaging/local.notepad.Editor.json) is for local testing with Flatpak Builder and the KDE 6.11 SDK and runtime already available. From the repository root, use `flatpak-builder build/flatpak packaging/local.notepad.Editor.json` with an unused output directory. The recipe does not request general home or network access. Verify file portal access, Save As, replacement, reopening and printing before relying on that sandbox. No Flatpak package or multi-distribution support has been verified yet.
 
 See [architecture, testing and diagnostics](docs/ARCHITECTURE.md) for the save workflow and check details.
+
+## License
+
+The editor source is available under the [MIT License](LICENSE). Qt and other system libraries retain their own licenses.

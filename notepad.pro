@@ -1,5 +1,7 @@
 include(common.pri)
 TARGET = linux-notepad
+VERSION = 0.1.0
+DEFINES += NOTEPAD_VERSION=\\\"$$VERSION\\\"
 SOURCES += main.cpp
 isEmpty(PREFIX): PREFIX = /usr
 target.path = $$PREFIX/bin
