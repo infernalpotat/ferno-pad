@@ -8,6 +8,7 @@
 #include <QMenu>
 #include <QMenuBar>
 #include <QPushButton>
+#include <QStatusBar>
 #include <QTabBar>
 #include <QToolButton>
 #include <QtTest>
@@ -15,6 +16,21 @@
 #include <sys/xattr.h>
 #include <unistd.h>
 namespace {
+// The offscreen backend has no window manager to negotiate dialog size hints.
+struct OffscreenDialogs : QObject {
+    bool eventFilter(QObject *target, QEvent *event) override {
+        if (event->type() == QEvent::Polish) {
+            auto *dialog = qobject_cast<QDialog *>(target);
+            if (dialog && dialog->layout())
+                dialog->layout()->setSizeConstraint(QLayout::SetNoConstraint);
+        }
+        return false;
+    }
+    OffscreenDialogs() {
+        if (QApplication::platformName() == "offscreen")
+            qApp->installEventFilter(this);
+    }
+};
 enum Fault {
     None,
     DataSync,
@@ -214,20 +230,65 @@ class Checks : public QObject {
         QTRY_VERIFY(!w.isVisible());
         QCOMPARE(readFile(page->path()).bytes, "close via title bar");
     }
-    void cancelAndDiscard() {
-        // The offscreen backend has no window manager to negotiate dialog size hints.
-        struct OffscreenDialogs : QObject {
-            bool eventFilter(QObject *target, QEvent *event) override {
-                if (event->type() == QEvent::Polish) {
-                    auto *dialog = qobject_cast<QDialog *>(target);
-                    if (dialog && dialog->layout())
-                        dialog->layout()->setSizeConstraint(QLayout::SetNoConstraint);
-                }
-                return false;
+    void saveAsSuggestion() {
+        OffscreenDialogs sizing;
+        QTemporaryDir dir;
+        Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        auto *page = w.current();
+        const auto draft = page->path();
+        auto *file = w.findChild<QMenuBar *>()->actions().first()->menu();
+        QAction *saveAs = nullptr;
+        for (auto *action : file->actions())
+            if (action->shortcut() == QKeySequence("Ctrl+Shift+S"))
+                saveAs = action;
+        QVERIFY(saveAs);
+        auto suggestion = [&] {
+            QString selected;
+            QTimer::singleShot(0, &w, [&] {
+                auto *picker = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+                QVERIFY(picker);
+                selected = picker->selectedFiles().value(0);
+                picker->reject();
+            });
+            saveAs->trigger();
+            return QFileInfo(selected);
+        };
+        page->setPlainText("  Café & tea  \nTomorrow");
+        const auto first = suggestion();
+        QCOMPARE(first.fileName(), "Café & tea.txt");
+        page->setPlainText("../plans/April.txt");
+        const auto safe = suggestion();
+        QCOMPARE(safe.absolutePath(), first.absolutePath());
+        QCOMPARE(safe.fileName(), "plans April.txt");
+        page->setPlainText("  \nBody");
+        QCOMPARE(suggestion().fileName(), "Untitled 1.txt");
+        const QString heading = "A" + QString("🌱").repeated(200);
+        page->setPlainText(heading);
+        const auto name = suggestion().fileName();
+        QVERIFY(name.startsWith("A🌱") && name.endsWith(".txt"));
+        QVERIFY(name.toUtf8().size() <= 255);
+        QVERIFY(!name.contains(QChar::ReplacementCharacter));
+        QCOMPARE(page->path(), draft);
+        QCOMPARE(page->content(), heading);
+        const auto named = dir.filePath("saved.md");
+        QTimer::singleShot(0, &w, [&] {
+            auto *picker = qobject_cast<QFileDialog *>(QApplication::activeModalWidget());
+            QVERIFY(picker);
+            picker->selectFile(named);
+            if (picker->selectedFiles().value(0) != named) {
+                picker->reject();
+                QFAIL("Could not override the suggested name");
             }
-        } sizing;
-        if (QApplication::platformName() == "offscreen")
-            qApp->installEventFilter(&sizing);
+            static_cast<QDialog *>(picker)->accept();
+        });
+        saveAs->trigger();
+        QCOMPARE(page->path(), named);
+        QCOMPARE(readFile(named).bytes, heading.toUtf8());
+        QCOMPARE(suggestion().absoluteFilePath(), named);
+        QVERIFY(w.close());
+    }
+    void cancelAndDiscard() {
+        OffscreenDialogs sizing;
         QTemporaryDir dir;
         Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
         auto *page = w.current();
@@ -410,11 +471,14 @@ class Checks : public QObject {
                 action->trigger();
                 QCOMPARE(w.current()->content(), content);
                 QVERIFY(action->isChecked());
+                w.resize(820, 480);
+                w.layout()->setSizeConstraint(QLayout::SetNoConstraint);
+                w.show();
+                QApplication::processEvents();
+                const auto barImage = w.statusBar()->grab().toImage();
+                const int x = barImage.width() / 2;
+                QCOMPARE(barImage.pixelColor(x, 0), barImage.pixelColor(x, 4));
                 if (qEnvironmentVariableIsSet("NOTEPAD_TEST_PREVIEWS")) {
-                    w.resize(820, 480);
-                    w.layout()->setSizeConstraint(QLayout::SetNoConstraint);
-                    w.show();
-                    QApplication::processEvents();
                     QVERIFY(w.current()->flush());
                     QApplication::processEvents();
                     QVERIFY(w.grab().save("build/" + name + ".png"));

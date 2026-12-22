@@ -5,11 +5,31 @@
 #include <QFileDialog>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QRegularExpression>
 #include <QStatusBar>
 #include <QTabBar>
 #include <QTextBlock>
 #include <QToolButton>
 #include <QVBoxLayout>
+
+namespace {
+QString suggestedFileName(const Page *draft) {
+    // Keep the suggestion within 255 UTF-8 bytes, including the extension.
+    auto name = draft->document()->firstBlock().text().trimmed().left(80);
+    if (!name.isEmpty() && name.back().isHighSurrogate())
+        name.chop(1);
+    // Treat the heading as a visible filename, never a path or a dialog pattern.
+    name.replace(QRegularExpression(R"([/\\:*?"<>|$\p{Cc}\x{202a}-\x{202e}\x{2066}-\x{2069}]+)"),
+                 " ");
+    name = name.simplified().remove(QRegularExpression(R"(^[. ~]+)"));
+    if (name.isEmpty())
+        name = draft->windowTitle();
+    if (!name.endsWith(".txt", Qt::CaseInsensitive))
+        name += ".txt";
+    return name;
+}
+} // namespace
+
 Page *Window::at(int i) const {
     return qobject_cast<Page *>(pages->widget(i));
 }
@@ -140,11 +160,15 @@ bool Window::record(Page *omit) {
     }
 }
 void Window::saveAs() {
-    auto path = QFileDialog::getSaveFileName(
-        this, QCoreApplication::translate("Window", "Save As"),
-        current()->backup().isEmpty() ? QString() : current()->path(),
-        QCoreApplication::translate("Window", "Text files (*.txt);;All files (*)"), nullptr,
-        QFileDialog::DontConfirmOverwrite);
+    auto *page = current();
+    QFileDialog picker(this, QCoreApplication::translate("Window", "Save As"), {},
+                       QCoreApplication::translate("Window", "Text files (*.txt);;All files (*)"));
+    picker.setAcceptMode(QFileDialog::AcceptSave);
+    picker.setOption(QFileDialog::DontConfirmOverwrite);
+    picker.selectFile(page->backup().isEmpty() ? suggestedFileName(page) : page->path());
+    if (picker.exec() != QDialog::Accepted)
+        return;
+    const auto path = picker.selectedUrls().value(0).toLocalFile();
     if (path.isEmpty())
         return;
     if (path == current()->path()) {

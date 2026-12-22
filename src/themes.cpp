@@ -94,7 +94,7 @@ QToolButton:focus,QPushButton:focus,QLineEdit:focus {border:1px solid %7;}
 QTabBar QToolButton#ScrollLeft,QTabBar QToolButton#ScrollRight {background:%8;}
 QPlainTextEdit {background:%2;color:%3;selection-background-color:%7;selection-color:white;}
 QLineEdit {padding:6px 9px;background:%2;color:%3;border:1px solid %6;border-radius:7px;}
-QStatusBar {border-top:1px solid %6;min-height:30px;}
+QStatusBar {border:none;min-height:30px;}
 QStatusBar::item {border:0;}
 QStatusBar QLabel {color:%4;padding:0 13px;}
 QStatusBar QLabel[divider="true"] {border-left:1px solid %6;}

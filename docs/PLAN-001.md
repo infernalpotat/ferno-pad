@@ -82,3 +82,11 @@ The owner chose a single row for tabs and custom Linux window controls. This sta
 The owner requested live first-line titles until Save As. This small, low-risk UI change uses the same title in the tab and close prompt. Blank first lines keep their numbered fallback. Draft text stays out of the desktop window title. Storage and session formats are unchanged.
 
 The new test failed on the previous numbered title, then passed for editing, undo, Unicode, long and blank lines, reordered tabs, restoration and Save As. All 29 Qt Test results passed with GCC, Clang and at 150% scaling. Critical coverage thresholds passed. Inspected the Charcoal preview offscreen.
+
+## Follow-up · Save As suggestions and status bar
+
+The owner requested first-line filename suggestions and a flat status bar. These small UI changes leave storage and overwrite confirmation unchanged. Drafts suggest an editable text filename from up to 80 UTF-16 code units of the first line, independent of tab width. The dialog treats path separators as spaces. Named files retain their current path. Removed the top border across all five themes.
+
+Both new checks failed before implementation. All 30 Qt Test results passed with GCC, Clang and at 150% scaling. Critical coverage thresholds passed. Checked cancellation, an edited destination, Unicode, blank and long headings, path-like text, restoration of the named path in the picker and the top edge of every theme. Inspected the Forest preview. Tests used Qt's offscreen dialog. Desktop portals remain unverified.
+
+An additional offscreen run with the Breeze style passed the suggestion and appearance checks. The unrelated tab-position assertion in `streamlinedLayout` failed both on the unchanged baseline `a0ec83d` and with these changes. Kept the assertion and recorded this for separate investigation.

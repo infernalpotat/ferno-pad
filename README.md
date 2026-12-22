@@ -12,7 +12,7 @@ See [the implementation plan](docs/PLAN-001.md) for scope and test evidence and 
 
 From the checkout, run `./verify.sh` then `./build/app/linux-notepad`. Optional file arguments open in tabs. Start with a blank draft and type a short note. Quit and reopen to verify that the note returns. Use **File → Save as** to choose a new path. After that, every edit updates that file. Keep separate backups for important work.
 
-Draft tabs show the first line as you type. A blank first line keeps the numbered **Untitled** label. After **Save As**, the tab shows the filename.
+Draft tabs show the first line as you type. **Save As** suggests that line as an editable filename with a `.txt` extension. Long headings are shortened and path separators become spaces. A blank first line keeps the numbered **Untitled** label and suggests a name like `Untitled 1.txt`. After saving, the tab and **Save As** use the current filename.
 
 - **Ctrl+T** and **Ctrl+O** create or open tabs. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs in either direction. **Ctrl+W** explicitly closes a tab. Quitting retains the session.
 - **Ctrl+S** saves, **Ctrl+Shift+S** chooses a different destination, **Ctrl+Alt+S** flushes all tabs. An unnamed tab stays private until assigned a path.
