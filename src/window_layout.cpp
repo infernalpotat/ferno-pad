@@ -1,0 +1,132 @@
+#include "title_strip.h"
+#include "window.h"
+#include <QCoreApplication>
+#include <QFileInfo>
+#include <QShortcut>
+#include <QStatusBar>
+#include <QTextBlock>
+#include <QToolButton>
+#include <QVBoxLayout>
+
+Window::Window(Locations locations) : session(std::move(locations)), history(session.recent) {
+    setWindowFlag(Qt::FramelessWindowHint);
+    resize(980, 600);
+    auto *panel = new QWidget;
+    setCentralWidget(panel);
+    auto *layout = new QVBoxLayout(panel);
+    layout->setContentsMargins(0, 0, 0, 0);
+    layout->setSpacing(0);
+    warning->setTextFormat(Qt::PlainText);
+    warning->setWordWrap(true);
+    warning->setObjectName("warning");
+    warning->hide();
+    auto *plus = new QToolButton;
+    plus->setObjectName("newTab");
+    plus->setText("+");
+    plus->setToolTip(QCoreApplication::translate("Window", "New tab (Ctrl+T)"));
+    plus->setAccessibleName(QCoreApplication::translate("Window", "New tab"));
+    auto *strip = new TitleStrip(panel, tabs, plus);
+    layout->addWidget(strip);
+    layout->addWidget(commands);
+    layout->addWidget(warning);
+    layout->addWidget(search);
+    layout->addWidget(pages, 1);
+    connect(plus, &QToolButton::clicked, this, &Window::newTab);
+    auto labelFont = font();
+    if (labelFont.pointSizeF() > 0) {
+        labelFont.setPointSizeF(labelFont.pointSizeF() + 1);
+        commands->setFont(labelFont);
+        tabs->setFont(labelFont);
+    }
+    setupTabs();
+    setupStatus();
+    menus();
+    restore();
+    connect(tabs, &QTabBar::currentChanged, this, [this] { record(); });
+    connect(tabs, &QTabBar::tabMoved, this, [this] { record(); });
+}
+void Window::setupTabs() {
+    tabs->setMovable(true);
+    tabs->setDrawBase(false);
+    tabs->setDocumentMode(true);
+    tabs->setExpanding(false);
+    tabs->setUsesScrollButtons(true);
+    tabs->setSizePolicy(QSizePolicy::Maximum, QSizePolicy::Fixed);
+    tabs->setElideMode(Qt::ElideMiddle);
+    tabs->setAccessibleName(QCoreApplication::translate("Window", "Documents"));
+    connect(tabs, &QTabBar::tabCloseRequested, this, &Window::closeTab);
+    // Keep the page order in sync before session observers see a reordered tab.
+    connect(tabs, &QTabBar::tabMoved, this, [this](int from, int to) {
+        auto *moved = pages->widget(from);
+        pages->removeWidget(moved);
+        pages->insertWidget(to, moved);
+        pages->setCurrentIndex(tabs->currentIndex());
+    });
+    connect(tabs, &QTabBar::currentChanged, this, [this](int index) {
+        pages->setCurrentIndex(index);
+        search->attach(current());
+        if (current())
+            current()->setFocus();
+        refresh();
+    });
+    auto cycle = [this](int step) {
+        const int n = tabs->count();
+        if (n > 1)
+            tabs->setCurrentIndex((tabs->currentIndex() + step + n) % n);
+    };
+    new QShortcut(QKeySequence("Ctrl+Tab"), this, [cycle] { cycle(1); });
+    new QShortcut(QKeySequence("Ctrl+Shift+Tab"), this, [cycle] { cycle(-1); });
+}
+void Window::setupStatus() {
+    statusBar()->setSizeGripEnabled(false);
+    statusBar()->addWidget(position);
+    statusBar()->addWidget(characters);
+    statusBar()->addWidget(status, 1);
+    statusBar()->addPermanentWidget(zoom);
+    statusBar()->addPermanentWidget(details);
+    status->setObjectName("saveState");
+    position->setObjectName("position");
+    characters->setObjectName("characters");
+    for (auto *item : {characters, status, zoom, details})
+        item->setProperty("divider", true);
+}
+void Window::labels() {
+    QHash<QString, int> counts;
+    for (int i = 0; i < tabs->count(); i++)
+        ++counts[at(i)->windowTitle()];
+    for (int i = 0; i < tabs->count(); i++) {
+        auto *p = at(i);
+        QString label = p->windowTitle();
+        if (!p->backup().isEmpty() && counts.value(label) > 1)
+            label += " — " + QFileInfo(p->path()).absolutePath();
+        if (!p->error().isEmpty())
+            label.prepend("! ");
+        tabs->setTabText(i, label.replace("&", "&&"));
+        tabs->setTabToolTip(i, p->backup().isEmpty()
+                                   ? QCoreApplication::translate("Window", "Private draft")
+                                   : p->path().toHtmlEscaped());
+    }
+}
+void Window::refresh() {
+    auto *page = current();
+    if (!page)
+        return;
+    setWindowTitle(page->windowTitle() + QCoreApplication::translate("Window", " — Notepad"));
+    warning->setVisible(!page->error().isEmpty());
+    warning->setText(QCoreApplication::translate("Window", "Not saved. %1").arg(page->error()));
+    auto cursor = page->textCursor();
+    const QString state =
+        !page->error().isEmpty()   ? QCoreApplication::translate("Window", "Not saved")
+        : page->pending()          ? QCoreApplication::translate("Window", "Saving…")
+        : page->backup().isEmpty() ? QCoreApplication::translate("Window", "Draft saved")
+                                   : QCoreApplication::translate("Window", "Saved");
+    position->setText(
+        QCoreApplication::translate("Window", "Ln %1, Col %2")
+            .arg(cursor.blockNumber() + 1)
+            .arg(cursor.block().text().left(cursor.positionInBlock()).toUcs4().size() + 1));
+    characters->setText(
+        QCoreApplication::translate("Window", "%1 characters").arg(page->characters()));
+    status->setText(state);
+    zoom->setText(QCoreApplication::translate("Window", "%1%").arg(page->zoom));
+    details->setText(page->encoding());
+}

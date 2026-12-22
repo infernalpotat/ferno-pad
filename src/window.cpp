@@ -7,52 +7,10 @@
 #include <QPushButton>
 #include <QStatusBar>
 #include <QTabBar>
-#include <QTextBlock>
 #include <QToolButton>
 #include <QVBoxLayout>
-Window::Window(Locations locations) : session(std::move(locations)), history(session.recent) {
-    resize(980, 680);
-    auto *panel = new QWidget;
-    setCentralWidget(panel);
-    auto *layout = new QVBoxLayout(panel);
-    layout->setContentsMargins(0, 0, 0, 0);
-    layout->setSpacing(0);
-    warning->setTextFormat(Qt::PlainText);
-    warning->setWordWrap(true);
-    warning->setObjectName("warning");
-    warning->hide();
-    layout->addWidget(warning);
-    layout->addWidget(search);
-    layout->addWidget(tabs);
-    tabs->setMovable(true);
-    tabs->tabBar()->setDrawBase(false);
-    tabs->setDocumentMode(true);
-    tabs->setElideMode(Qt::ElideMiddle);
-    tabs->setAccessibleName(QCoreApplication::translate("Window", "Documents"));
-    auto *plus = new QToolButton;
-    plus->setObjectName("newTab");
-    plus->setText("+");
-    plus->setToolTip(QCoreApplication::translate("Window", "New tab (Ctrl+T)"));
-    plus->setAccessibleName(QCoreApplication::translate("Window", "New tab"));
-    tabs->setCornerWidget(plus);
-    connect(plus, &QToolButton::clicked, this, &Window::newTab);
-    connect(tabs, &QTabWidget::tabCloseRequested, this, &Window::closeTab);
-    connect(tabs, &QTabWidget::currentChanged, this, [this] {
-        search->attach(current());
-        if (current())
-            current()->setFocus();
-        refresh();
-    });
-    statusBar()->setSizeGripEnabled(false);
-    statusBar()->addWidget(status, 1);
-    statusBar()->addPermanentWidget(details);
-    menus();
-    restore();
-    connect(tabs, &QTabWidget::currentChanged, this, [this] { record(); });
-    connect(tabs->tabBar(), &QTabBar::tabMoved, this, [this] { record(); });
-}
 Page *Window::at(int i) const {
-    return qobject_cast<Page *>(tabs->widget(i));
+    return qobject_cast<Page *>(pages->widget(i));
 }
 Page *Window::current() const {
     return at(tabs->currentIndex());
@@ -82,7 +40,7 @@ void Window::restore() {
             "Window",
             "Found additional draft files. Review the restored tabs before closing them."));
     if (auto *page = existing(selected))
-        tabs->setCurrentWidget(page);
+        tabs->setCurrentIndex(pages->indexOf(page));
     if (!current())
         add(session.draft());
     restoring = false;
@@ -101,7 +59,7 @@ void Window::openFile(const QString &name) {
         auto path = QFileInfo(name).absoluteFilePath();
         session.checkDestination(path);
         if (auto *other = existing(path))
-            tabs->setCurrentWidget(other);
+            tabs->setCurrentIndex(pages->indexOf(other));
         else
             add(path);
         remember(path);
@@ -135,15 +93,16 @@ void Window::add(const QString &path) {
     });
     connect(page, &Page::cursorPositionChanged, this, &Window::refresh);
     connect(page, &Page::selectionChanged, this, &Window::refresh);
-    int i = tabs->addTab(page, page->windowTitle());
+    pages->addWidget(page);
+    int i = tabs->addTab(page->windowTitle());
     auto *closeButton = new QToolButton;
     closeButton->setText("×");
     closeButton->setObjectName("closeTab");
     closeButton->setAccessibleName(QCoreApplication::translate("Window", "Close tab"));
     closeButton->setToolTip(QCoreApplication::translate("Window", "Close tab (Ctrl+W)"));
-    tabs->tabBar()->setTabButton(i, QTabBar::RightSide, closeButton);
+    tabs->setTabButton(i, QTabBar::RightSide, closeButton);
     connect(closeButton, &QToolButton::clicked, page,
-            [this, page] { closeTab(tabs->indexOf(page)); });
+            [this, page] { closeTab(pages->indexOf(page)); });
     labels();
     tabs->setCurrentIndex(i);
     refresh();
@@ -265,7 +224,7 @@ bool Window::saveAll(bool retry) {
         if (!at(i)->flush(retry))
             failed = at(i);
     if (failed)
-        tabs->setCurrentWidget(failed);
+        tabs->setCurrentIndex(pages->indexOf(failed));
     refresh();
     return !failed;
 }
@@ -274,7 +233,7 @@ void Window::closeTab(int index) {
     if (!page)
         return;
     if (!page->flush()) {
-        tabs->setCurrentWidget(page);
+        tabs->setCurrentIndex(pages->indexOf(page));
         return;
     }
     const bool draft = session.isDraft(page->path());
@@ -300,7 +259,7 @@ void Window::closeTab(int index) {
         if (answer != QDialogButtonBox::Discard && answer != QDialogButtonBox::Save)
             return;
         if (answer == QDialogButtonBox::Save) {
-            tabs->setCurrentWidget(page);
+            tabs->setCurrentIndex(pages->indexOf(page));
             saveAs();
             if (session.isDraft(page->path()))
                 return;
@@ -312,6 +271,7 @@ void Window::closeTab(int index) {
         retireDraft(page->path(), page->lastSaved());
     else if (QFileInfo::exists(page->backup()) && !QFile::remove(page->backup()))
         report(QCoreApplication::translate("Window", "The private copy could not be removed."));
+    pages->removeWidget(page);
     tabs->removeTab(index);
     labels();
     page->deleteLater();
@@ -331,44 +291,4 @@ void Window::report(const QString &message) {
                        message, QMessageBox::Ok, this);
     dialog.setTextFormat(Qt::PlainText);
     dialog.exec();
-}
-void Window::labels() {
-    QHash<QString, int> counts;
-    for (int i = 0; i < tabs->count(); i++)
-        ++counts[at(i)->windowTitle()];
-    for (int i = 0; i < tabs->count(); i++) {
-        auto *p = at(i);
-        QString label = p->windowTitle();
-        if (!p->backup().isEmpty() && counts.value(label) > 1)
-            label += " — " + QFileInfo(p->path()).absolutePath();
-        if (!p->error().isEmpty())
-            label.prepend("! ");
-        tabs->setTabText(i, label.replace("&", "&&"));
-        tabs->setTabToolTip(i, p->backup().isEmpty()
-                                   ? QCoreApplication::translate("Window", "Private draft")
-                                   : p->path().toHtmlEscaped());
-    }
-}
-void Window::refresh() {
-    auto *page = current();
-    if (!page)
-        return;
-    setWindowTitle(page->windowTitle() + QCoreApplication::translate("Window", " — Notepad"));
-    warning->setVisible(!page->error().isEmpty());
-    warning->setText(QCoreApplication::translate("Window", "Not saved. %1").arg(page->error()));
-    auto cursor = page->textCursor();
-    const QString state =
-        !page->error().isEmpty()   ? QCoreApplication::translate("Window", "Not saved")
-        : page->pending()          ? QCoreApplication::translate("Window", "Saving…")
-        : page->backup().isEmpty() ? QCoreApplication::translate("Window", "Draft saved")
-                                   : QCoreApplication::translate("Window", "Saved");
-    status->setText(
-        QCoreApplication::translate("Window", "  %1    ·    Ln %2, Col %3    ·    %4 characters")
-            .arg(state)
-            .arg(cursor.blockNumber() + 1)
-            .arg(cursor.block().text().left(cursor.positionInBlock()).toUcs4().size() + 1)
-            .arg(page->characters()));
-    details->setText(QCoreApplication::translate("Window", "%1%    ·    %2  ")
-                         .arg(page->zoom)
-                         .arg(page->encoding()));
 }

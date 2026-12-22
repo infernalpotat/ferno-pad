@@ -12,7 +12,7 @@ See [the implementation plan](docs/PLAN-001.md) for scope and test evidence and 
 
 From the checkout, run `./verify.sh` then `./build/app/linux-notepad`. Optional file arguments open in tabs. Start with a blank draft and type a short note. Quit and reopen to verify that the note returns. Use **File → Save as** to choose a new path. After that, every edit updates that file. Keep separate backups for important work.
 
-- **Ctrl+T** and **Ctrl+O** create or open tabs. **Ctrl+Tab** switches tabs. **Ctrl+W** explicitly closes a tab. Quitting retains the session.
+- **Ctrl+T** and **Ctrl+O** create or open tabs. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs in either direction. **Ctrl+W** explicitly closes a tab. Quitting retains the session.
 - **Ctrl+S** saves, **Ctrl+Shift+S** chooses a different destination, **Ctrl+Alt+S** flushes all tabs. An unnamed tab stays private until assigned a path.
 - **Ctrl+F** finds, **F3** and **Shift+F3** step through matches, **Ctrl+H** replaces and **Ctrl+G** goes to a line. Undo reverses an entire Replace All.
 - **View** controls the document font, zoom and word wrap. Formatting choices leave file bytes alone. **Ctrl+P** opens the print dialog.
@@ -33,7 +33,9 @@ If the app reports incompatible state, stop it and preserve all three directorie
 
 ## Themes and packaging
 
-Use the top-right selector or **View → Theme** to choose Light, Charcoal, Midnight, Forest or Paper. Font choices are saved by file path and follow a draft through Save As.
+Tabs share the title bar with the window controls. Click **+** beside the tabs to create a draft. Drag the empty area to move the window or double-click it to maximize or restore. Drag an edge or corner to resize. The window manager handles movement and resizing.
+
+Open the gear below the window controls or **View** and choose **Theme** for Light, Charcoal, Midnight, Forest or Paper. Charcoal is the closest match to the dark reference layout. Font choices are saved by file path and follow a draft through Save As.
 
 For a native build without the test tools, start in the checkout and run the following commands.
 

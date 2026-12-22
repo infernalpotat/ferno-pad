@@ -9,6 +9,7 @@ The arrows show source dependencies. The desktop executable links the distributi
 ```mermaid
 flowchart TD
     Main[main.cpp] --> Window[Window, menus and themes]
+    Window --> Strip[TitleStrip]
     Window --> Search[SearchBar]
     Window --> Page[Page and Writer]
     Window --> Session[Session]
@@ -20,6 +21,7 @@ flowchart TD
 ```
 
 - **Window** owns the tabs, actions, appearance, status and print settings. Qt parents own visual controls. Search uses the active page and groups Replace All in one undo block.
+- **TitleStrip** hosts the tab bar, new-tab action and window buttons. The editor uses Qt's system move and resize requests so the Linux compositor performs these gestures. The tab bar and page stack share indices. Window updates the stack on tab moves before recording session order. The gear and View share the same menu and settings.
 - **Page** owns a document buffer, format, font, zoom, undo stack and last confirmed file version. A version combines bytes with device, inode, mode and group. A draft is an unnamed document backed by a private file. A pre-edit copy is the previous content of a named destination.
 - **Writer** owns one worker thread. Only immutable snapshots travel to the worker. The page holds its outstanding result. While the worker is busy a dirty flag represents the newest edit in the live buffer. An explicit save or normal shutdown drains outstanding work. File loading, explicit Save As and metadata updates are synchronous. This design targets ordinary local notes and keeps full documents in memory.
 - **Session** owns the lock and versioned JSON files. Storage roots are provided at construction. A second launch reports the lock. A missing draft reference can be recovered by enumerating private draft files. Never treat a missing named document as permission to recreate it.
@@ -46,6 +48,6 @@ The editor records a pre-edit copy before the first named write. Storage stages 
 
 Use `./verify.sh full` from the repository root. It stages the binary, desktop file and icon under a temporary home. It uses the offscreen Qt platform and synthetic fixtures. The coverage report is `build/coverage/coverage.json`. File storage, text format, session and page autosave each require 95% line and 90% branch coverage. Window and menu interactions use workflow tests, including keyboard input, save cancellation, partial failure, discarded drafts, a forced process exit and PDF printing. The offscreen dialog harness omits desktop layout size negotiation. Review actual window placement, assistive tools, native dialogs, clipboard and printers separately on a real desktop.
 
-For UI previews run `NOTEPAD_TEST_PREVIEWS=1 ./verify.sh`. Each theme renders a synthetic note under `build/`. For scaling run `QT_SCALE_FACTOR=1.5 ./verify.sh`. The check script exits nonzero on errors. Keep test outputs local.
+For UI previews run `NOTEPAD_TEST_PREVIEWS=1 ./verify.sh`. Each theme renders a synthetic note under `build/`. The narrow preview checks tab overflow. For scaling run `QT_SCALE_FACTOR=1.5 ./verify.sh`. The check script exits nonzero on errors. Keep test outputs local.
 
 The editor shows affected paths and actionable errors in the current session only. To avoid retaining user filenames and text in additional files, it has no persistent application log or telemetry. Development evidence comes from isolated test output and debugger runs on synthetic data. For a report include the build revision, Qt version, desktop, operation and a synthetic reproduction. Keep documents, actual paths, session files and dumps private. See the README for recovery.

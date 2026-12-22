@@ -5,8 +5,10 @@
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QLayout>
+#include <QMenuBar>
 #include <QPushButton>
 #include <QTabBar>
+#include <QToolButton>
 #include <QtTest>
 #include <sys/stat.h>
 #include <sys/xattr.h>
@@ -81,6 +83,97 @@ ssize_t __wrap_write(int fd, const void *buf, size_t size) {
 class Checks : public QObject {
     Q_OBJECT
   private slots:
+    void streamlinedLayout() {
+        QTemporaryDir dir;
+        Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        w.layout()->setSizeConstraint(QLayout::SetNoConstraint);
+        w.resize(960, 500);
+        w.show();
+        QApplication::processEvents();
+        auto *tabs = w.findChild<QTabBar *>();
+        auto *plus = w.findChild<QToolButton *>("newTab");
+        auto *menu = w.findChild<QMenuBar *>();
+        auto *gear = w.findChild<QToolButton *>("themePicker");
+        QVERIFY(tabs && menu && plus && gear);
+        QVERIFY(tabs->mapTo(&w, tabs->rect().bottomLeft()).y() < menu->mapTo(&w, QPoint()).y());
+        QVERIFY(menu->mapTo(&w, menu->rect().bottomLeft()).y() <
+                w.current()->mapTo(&w, QPoint()).y());
+        QVERIFY(gear->menu());
+        QCOMPARE(gear->toolButtonStyle(), Qt::ToolButtonIconOnly);
+        QVERIFY(!gear->icon().isNull());
+        QVERIFY(!gear->accessibleName().isEmpty());
+        auto gap = [&] {
+            return plus->mapTo(&w, QPoint()).x() -
+                   tabs->mapTo(&w, tabs->tabRect(tabs->count() - 1).topRight()).x();
+        };
+        QVERIFY(gap() > 0 && gap() < 25);
+        auto *first = w.current();
+        first->setPlainText("one");
+        QVERIFY(first->flush());
+        QCOMPARE(w.findChild<QLabel *>("saveState")->text(), "Draft saved");
+        QCOMPARE(w.findChild<QLabel *>("characters")->text(), "3 characters");
+        QCOMPARE(w.findChild<QLabel *>("position")->text(), "Ln 1, Col 1");
+        QTest::mouseClick(plus, Qt::LeftButton);
+        QApplication::processEvents();
+        QCOMPARE(tabs->count(), 2);
+        QVERIFY(gap() > 0 && gap() < 25);
+        auto *second = w.current();
+        QVERIFY(first != second);
+        tabs->moveTab(1, 0);
+        QCOMPARE(w.current(), second);
+        QVERIFY(second->isVisible());
+        QTest::mouseClick(tabs, Qt::LeftButton, Qt::NoModifier, tabs->tabRect(1).center());
+        QCOMPARE(w.current(), first);
+        QVERIFY(first->isVisible());
+        QTest::mouseClick(tabs->tabButton(0, QTabBar::RightSide), Qt::LeftButton);
+        QCOMPARE(w.current(), first);
+        QCOMPARE(tabs->count(), 1);
+        w.resize(535, 400);
+        for (int i = 0; i < 9; i++)
+            w.newTab();
+        QApplication::processEvents();
+        QVERIFY(tabs->mapTo(&w, tabs->rect().topRight()).x() < plus->mapTo(&w, QPoint()).x());
+        QVERIFY(plus->mapTo(&w, plus->rect().topRight()).x() <
+                w.findChild<QToolButton *>("minimize")->mapTo(&w, QPoint()).x());
+        if (qEnvironmentVariableIsSet("NOTEPAD_TEST_PREVIEWS"))
+            QVERIFY(w.grab().save("build/Narrow.png"));
+        QVERIFY(w.close());
+    }
+    void titleControls() {
+        QTemporaryDir dir;
+        Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        w.layout()->setSizeConstraint(QLayout::SetNoConstraint);
+        w.show();
+        QApplication::processEvents();
+        QVERIFY(w.windowFlags().testFlag(Qt::FramelessWindowHint));
+        auto *maximize = w.findChild<QToolButton *>("maximize");
+        auto *minimize = w.findChild<QToolButton *>("minimize");
+        auto *close = w.findChild<QToolButton *>("closeWindow");
+        auto *title = w.findChild<QWidget *>("titleStrip");
+        QVERIFY(maximize && minimize && close && title);
+        for (auto *button : {maximize, minimize, close}) {
+            QVERIFY(!button->accessibleName().isEmpty());
+            QVERIFY(button->isVisible());
+        }
+        QCOMPARE(w.childAt(1, 1)->cursor().shape(), Qt::SizeFDiagCursor);
+        QCOMPARE(w.childAt(w.width() - 2, 1)->cursor().shape(), Qt::SizeBDiagCursor);
+        QCOMPARE(w.childAt(1, w.height() / 2)->cursor().shape(), Qt::SizeHorCursor);
+        QCOMPARE(w.childAt(w.width() / 2, 1)->cursor().shape(), Qt::SizeVerCursor);
+        QTest::mouseClick(maximize, Qt::LeftButton);
+        QTRY_VERIFY(w.isMaximized());
+        QTRY_COMPARE(maximize->accessibleName(), "Restore");
+        QVERIFY(w.childAt(1, 1)->cursor().shape() != Qt::SizeFDiagCursor);
+        QTest::mouseDClick(title, Qt::LeftButton);
+        QTRY_VERIFY(!w.isMaximized());
+        QTest::mouseClick(minimize, Qt::LeftButton);
+        QTRY_VERIFY(w.isMinimized());
+        w.showNormal();
+        auto *page = w.current();
+        page->insertPlainText("close via title bar");
+        QTest::mouseClick(close, Qt::LeftButton);
+        QTRY_VERIFY(!w.isVisible());
+        QCOMPARE(readFile(page->path()).bytes, "close via title bar");
+    }
     void cancelAndDiscard() {
         // The offscreen backend has no window manager to negotiate dialog size hints.
         struct OffscreenDialogs : QObject {
@@ -101,7 +194,7 @@ class Checks : public QObject {
         auto path = page->path();
         page->setPlainText("keep");
         QVERIFY(page->flush());
-        auto *tabs = w.findChild<QTabWidget *>();
+        auto *tabs = w.findChild<QTabBar *>();
         auto choose = [&](QDialogButtonBox::StandardButton choice) {
             QTimer::singleShot(0, this, [choice] {
                 auto *box = QApplication::activeModalWidget()->findChild<QDialogButtonBox *>();
@@ -186,7 +279,7 @@ class Checks : public QObject {
         QCOMPARE(process.exitCode(), 0);
         Window restored({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
         QCOMPARE(restored.current()->content(), "second");
-        restored.findChild<QTabWidget *>()->setCurrentIndex(0);
+        restored.findChild<QTabBar *>()->setCurrentIndex(0);
         QCOMPARE(restored.current()->content(), "first");
         QVERIFY(restored.close());
     }
@@ -196,6 +289,7 @@ class Checks : public QObject {
         w.layout()->setSizeConstraint(QLayout::SetNoConstraint);
         w.show();
         QApplication::processEvents();
+        QVERIFY(QTest::qWaitForWindowActive(&w));
         auto *page = w.current();
         QTest::keyClicks(page, "testing");
         QTest::keyClick(page, Qt::Key_F, Qt::ControlModifier);
@@ -207,6 +301,10 @@ class Checks : public QObject {
         QTest::keyClick(input, Qt::Key_Escape);
         QVERIFY(page->hasFocus());
         QTest::keyClick(page, Qt::Key_T, Qt::ControlModifier);
+        QVERIFY(w.current() != page);
+        QTest::keyClick(w.current(), Qt::Key_Tab, Qt::ControlModifier);
+        QCOMPARE(w.current(), page);
+        QTest::keyClick(page, Qt::Key_Tab, Qt::ControlModifier | Qt::ShiftModifier);
         QVERIFY(w.current() != page);
         QTest::keyClick(w.current(), Qt::Key_Tab, Qt::ControlModifier);
         QCOMPARE(w.current(), page);
@@ -225,7 +323,7 @@ class Checks : public QObject {
         w.openFile(a);
         auto *page = w.current();
         w.openFile(b);
-        auto *tabs = w.findChild<QTabWidget *>();
+        auto *tabs = w.findChild<QTabBar *>();
         QVERIFY(tabs->tabText(1) != tabs->tabText(2));
         w.openFile(a);
         QCOMPARE(w.current(), page);
@@ -251,7 +349,7 @@ class Checks : public QObject {
                                       "notebook and a pencil.\n\nMeet by the lighthouse at 9.\n");
             w.newTab();
             w.current()->setPlainText("Second");
-            w.findChild<QTabWidget *>()->setCurrentIndex(0);
+            w.findChild<QTabBar *>()->setCurrentIndex(0);
             const auto content = w.current()->content();
             for (QString name : {"Light", "Midnight", "Forest", "Paper", "Charcoal"}) {
                 auto *action = w.findChild<QAction *>("theme-" + name);
@@ -285,7 +383,7 @@ class Checks : public QObject {
         {
             Window w(paths);
             QCOMPARE(w.current()->baseFont.pointSize(), 19);
-            w.findChild<QTabWidget *>()->setCurrentIndex(1);
+            w.findChild<QTabBar *>()->setCurrentIndex(1);
             QCOMPARE(w.current()->baseFont.pointSize(), 12);
             QVERIFY(w.close());
         }
@@ -304,7 +402,7 @@ class Checks : public QObject {
         w.newTab();
         auto blank = w.current()->path();
         store(blank, readFile(blank), "unrelated");
-        auto *tabs = w.findChild<QTabWidget *>();
+        auto *tabs = w.findChild<QTabBar *>();
         tabs->tabCloseRequested(tabs->currentIndex());
         QVERIFY(QFileInfo::exists(blank));
         QCOMPARE(readFile(blank).bytes, "unrelated");
@@ -368,7 +466,7 @@ class Checks : public QObject {
         QVERIFY_THROWS_EXCEPTION(Problem, page->saveAs(root.filePath("missing/dir"), {}, {}));
         QCOMPARE(page->path(), next);
         QCOMPARE(readFile(dest).bytes, "text!");
-        auto tabs = w.findChild<QTabWidget *>();
+        auto tabs = w.findChild<QTabBar *>();
         tabs->tabCloseRequested(0);
         QVERIFY(w.current() != page);
         QCOMPARE(tabs->count(), 1);
@@ -397,7 +495,7 @@ class Checks : public QObject {
         QTemporaryDir root;
         Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
         Window w(paths);
-        auto *tabs = w.findChild<QTabWidget *>();
+        auto *tabs = w.findChild<QTabBar *>();
         auto *first = w.current();
         auto fire = [&](QString shortcut) {
             for (auto *item : w.findChildren<QAction *>())
@@ -428,7 +526,7 @@ class Checks : public QObject {
         QCOMPARE(first->zoom, 100);
         fire("Ctrl+0");
         QCOMPARE(second->zoom, 100);
-        tabs->tabBar()->moveTab(1, 0);
+        tabs->moveTab(1, 0);
         QCOMPARE(first->content(), "First");
         fire("Ctrl+Alt+S");
         QCOMPARE(readFile(first->path()).bytes, "First");

@@ -7,14 +7,35 @@
 
 namespace {
 struct Theme {
-    QString name, canvas, surface, ink, muted, hover, border, accent;
+    QString name, canvas, surface, ink, muted, hover, border, accent, title;
 };
-const Theme themes[] = {
-    {"Light", "#ffffff", "#f3f4f6", "#202124", "#4d5562", "#e6e9ed", "#d9dce1", "#00775b"},
-    {"Charcoal", "#212121", "#171717", "#f2f2f2", "#c2c2c2", "#363636", "#454545", "#14775f"},
-    {"Midnight", "#151c2d", "#101625", "#e4ecff", "#b0c1df", "#293752", "#364561", "#415fa5"},
-    {"Forest", "#172622", "#101d19", "#e4f4e9", "#b3d2c2", "#294038", "#3a554a", "#237152"},
-    {"Paper", "#fffaf0", "#f4ecdc", "#352d24", "#68543d", "#ebe0cd", "#daceb7", "#92532b"}};
+const Theme themes[] = {{"Light", "#ffffff", "#f3f4f6", "#202124", "#4d5562", "#e6e9ed", "#d9dce1",
+                         "#00775b", "#e5e9ee"},
+                        {"Charcoal", "#262626", "#1c2229", "#f2f2f2", "#c2c2c2", "#363636",
+                         "#454545", "#14775f", "#07121e"},
+                        {"Midnight", "#151c2d", "#101625", "#e4ecff", "#b0c1df", "#293752",
+                         "#364561", "#415fa5", "#0a1020"},
+                        {"Forest", "#172622", "#101d19", "#e4f4e9", "#b3d2c2", "#294038", "#3a554a",
+                         "#237152", "#091713"},
+                        {"Paper", "#fffaf0", "#f4ecdc", "#352d24", "#68543d", "#ebe0cd", "#daceb7",
+                         "#92532b", "#e8ddc8"}};
+QIcon gearIcon(const QColor &ink) {
+    QPixmap pixels(44, 44);
+    pixels.setDevicePixelRatio(2);
+    pixels.fill(Qt::transparent);
+    QPainter p(&pixels);
+    p.setRenderHint(QPainter::Antialiasing);
+    p.translate(11, 11);
+    p.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    QPolygonF outline;
+    for (int i = 0; i < 8; i++) {
+        for (QPointF point : QPolygonF{{-2.25, -6.5}, {-1.4, -8.5}, {1.4, -8.5}, {2.25, -6.5}})
+            outline.append(QTransform().rotate(45 * i).map(point));
+    }
+    p.drawPolygon(outline);
+    p.drawEllipse(QPointF(), 2.8, 2.8);
+    return QIcon(pixels);
+}
 QIcon swatch(const Theme &theme) {
     QPixmap pixmap(32, 32);
     pixmap.setDevicePixelRatio(2);
@@ -35,11 +56,12 @@ void Window::themeMenu(QMenu *view) {
     auto *group = new QActionGroup(menu);
     auto *picker = new QToolButton;
     picker->setObjectName("themePicker");
-    picker->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    picker->setToolButtonStyle(Qt::ToolButtonIconOnly);
     picker->setPopupMode(QToolButton::InstantPopup);
-    picker->setMenu(menu);
-    picker->setAccessibleName(QCoreApplication::translate("Window", "Choose theme"));
-    menuBar()->setCornerWidget(picker);
+    picker->setMenu(view);
+    picker->setIconSize(QSize(21, 21));
+    picker->setAccessibleName(QCoreApplication::translate("Window", "Appearance settings"));
+    commands->setCornerWidget(picker);
     for (const auto &theme : themes) {
         auto *item = menu->addAction(swatch(theme), theme.name);
         item->setObjectName("theme-" + theme.name);
@@ -59,8 +81,9 @@ void Window::applyTheme() {
             chosen = &theme;
     const auto &t = *chosen;
     auto *picker = findChild<QToolButton *>("themePicker");
-    picker->setIcon(swatch(t));
-    picker->setText(t.name);
+    picker->setIcon(gearIcon(QColor(t.ink)));
+    picker->setToolTip(
+        QCoreApplication::translate("Window", "Appearance settings (%1)").arg(t.name));
     findChild<QAction *>("theme-" + t.name)->setChecked(true);
     QPalette colors = palette();
     for (auto role :
@@ -74,33 +97,40 @@ void Window::applyTheme() {
     colors.setColor(QPalette::Highlight, QColor(t.accent));
     colors.setColor(QPalette::HighlightedText, Qt::white);
     setPalette(colors);
-    setStyleSheet(QString(R"(
-QMainWindow,QMenuBar,QTabBar,QStatusBar { background:%1; color:%3; }
-QMenuBar {padding:4px 6px;border-bottom:1px solid %1;}
-QMenuBar::item {padding:5px 10px; border-radius:6px;}
-QMenuBar::item:selected,QToolButton:hover,QPushButton:hover,QTabBar::tab:!selected:hover {background:%5;}
+    setStyleSheet(
+        QString(R"(
+QMainWindow,QMenuBar,QStatusBar {background:%1; color:%3;}
+QWidget#titleStrip,QTabBar {background:%8; color:%3;}
+QMenuBar {padding:2px 6px;border:none;}
+QMenuBar::item {padding:6px 11px; border-radius:5px;}
+QMenuBar::item:selected,QPushButton:hover {background:%5;}
 QMenu {background:%2;color:%3;border:1px solid %6;padding:5px;}
 QMenu::item {padding:6px 28px;border-radius:5px;}
 QMenu::item:selected {background:%5;}
 QMenu::item:disabled {color:%4;}
 QMenu::separator {height:1px;background:%6;margin:5px;}
-QTabWidget::pane {border:0;background:%2;}
-QTabBar::tab {background:%1;color:%4;padding:9px 14px;min-width:7em;margin:2px 2px 0px 2px;border-top-left-radius:9px;border-top-right-radius:9px;}
-QTabBar::tab:selected {background:%2;color:%3;font-weight:600;}
-QTabBar:focus::tab:selected {border-top:2px solid %7;}
-QToolButton,QPushButton {background:%1;color:%3;border:1px solid transparent;border-radius:6px;padding:5px 9px;}
-QPushButton {background:%2;border-color:%6;}
-QToolButton#closeTab {background:transparent;color:%4;font-size:13pt;padding:0;min-width:20px;min-height:20px;}
-QToolButton#closeTab:hover {background:%5;color:%3;}
-QToolButton#newTab {font-size:18pt;padding:0 9px;margin:2px 6px;}
-QToolButton#themePicker {padding-right:17px;margin-right:8px;}
+QTabBar::tab {background:transparent;color:%4;padding:5px 11px;min-width:11em;max-width:15em;margin:7px 1px 0 1px;border-top-left-radius:8px;border-top-right-radius:8px;}
+QTabBar::tab:!selected:hover {background:%5;}
+QTabBar::tab:selected {background:%1;color:%3;font-weight:600;}
+QTabBar::tab:selected:focus {border-bottom:2px solid %7;}
+QToolButton,QPushButton {background:transparent;color:%3;border:1px solid transparent;border-radius:5px;padding:0;}
+QPushButton {background:%2;border-color:%6;padding:5px 10px;}
+QToolButton#closeTab {color:%4;font-size:13pt;min-width:24px;min-height:24px;}
+QToolButton#newTab {font-size:16pt;min-width:32px;min-height:30px;margin:5px 6px;}
+QToolButton#themePicker {min-width:34px;min-height:29px;margin-right:6px;}
+QToolButton#themePicker::menu-indicator {image:none;width:0;}
+QToolButton[caption="true"] {border-radius:0;}
+QToolButton:hover {background:%5;color:%3;}
+QToolButton#closeWindow:hover {background:#c42b35;}
 QToolButton:focus,QPushButton:focus,QLineEdit:focus {border:1px solid %7;}
+QTabBar QToolButton#ScrollLeft,QTabBar QToolButton#ScrollRight {background:%8;}
 QPlainTextEdit {background:%2;color:%3;selection-background-color:%7;selection-color:white;}
 QLineEdit {padding:6px 9px;background:%2;color:%3;border:1px solid %6;border-radius:7px;}
-QStatusBar {border-top:1px solid %6;padding:4px 10px;}
+QStatusBar {border-top:1px solid %6;min-height:30px;}
 QStatusBar::item {border:0;}
-QStatusBar QLabel {color:%4;}
+QStatusBar QLabel {color:%4;padding:0 13px;}
+QStatusBar QLabel[divider="true"] {border-left:1px solid %6;}
 QLabel#warning {background:#fff0d5;color:#612a08;padding:8px;}
 )")
-                      .arg(t.surface, t.canvas, t.ink, t.muted, t.hover, t.border, t.accent));
+            .arg(t.surface, t.canvas, t.ink, t.muted, t.hover, t.border, t.accent, t.title));
 }

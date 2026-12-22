@@ -3,14 +3,21 @@
 #include "search.h"
 #include "session.h"
 #include <QMainWindow>
+#include <QMenuBar>
 #include <QPrinter>
-#include <QTabWidget>
+#include <QStackedWidget>
+#include <QTabBar>
 
 class Window : public QMainWindow {
     Q_OBJECT
     Session session;
     Writer writer;
-    QTabWidget *tabs = new QTabWidget;
+    QTabBar *tabs = new QTabBar;
+    QStackedWidget *pages = new QStackedWidget;
+    QMenuBar *commands = new QMenuBar;
+    QLabel *position = new QLabel;
+    QLabel *characters = new QLabel;
+    QLabel *zoom = new QLabel;
     SearchBar *search = new SearchBar;
     QLabel *status = new QLabel;
     QLabel *details = new QLabel;
@@ -21,6 +28,8 @@ class Window : public QMainWindow {
     int untitled = 0;
     QStringList history;
     void menus();
+    void setupTabs();
+    void setupStatus();
     void themeMenu(QMenu *view);
     void applyTheme();
     void labels();

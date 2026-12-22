@@ -11,8 +11,8 @@
 #include <QTextBlock>
 
 void Window::menus() {
-    menuBar()->setNativeMenuBar(false);
-    auto *file = menuBar()->addMenu(QCoreApplication::translate("Window", "&File"));
+    commands->setNativeMenuBar(false);
+    auto *file = commands->addMenu(QCoreApplication::translate("Window", "&File"));
     auto *create =
         file->addAction(QCoreApplication::translate("Window", "New tab"), this, &Window::newTab);
     create->setShortcuts({QKeySequence("Ctrl+T"), QKeySequence("Ctrl+N")});
@@ -59,7 +59,7 @@ void Window::menus() {
     file->addAction(QCoreApplication::translate("Window", "Quit"), QKeySequence::Quit, this,
                     &QWidget::close);
 
-    auto *edit = menuBar()->addMenu(QCoreApplication::translate("Window", "&Edit"));
+    auto *edit = commands->addMenu(QCoreApplication::translate("Window", "&Edit"));
     auto action = [this, edit](QString label, QKeySequence key, auto method) {
         return edit->addAction(label, key, this, [this, method] { (current()->*method)(); });
     };
@@ -103,7 +103,7 @@ void Window::menus() {
                             QLocale().toString(QDateTime::currentDateTime(), QLocale::ShortFormat));
                     });
 
-    auto *view = menuBar()->addMenu(QCoreApplication::translate("Window", "&View"));
+    auto *view = commands->addMenu(QCoreApplication::translate("Window", "&View"));
     themeMenu(view);
     auto *wrap =
         view->addAction(QCoreApplication::translate("Window", "Word wrap"), QKeySequence("Alt+Z"),
