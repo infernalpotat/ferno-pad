@@ -35,6 +35,10 @@ test -x "$home/staged/usr/bin/linux-notepad"
 desktop-file-validate "$home/staged/usr/share/applications/local.notepad.Editor.desktop"
 xmllint --noout --nonet "$home/staged/usr/share/icons/hicolor/scalable/apps/local.notepad.Editor.svg"
 python3 -IB -m json.tool packaging/local.notepad.Editor.json >/dev/null
+python3 -IB tests/check-release.py
+for script in packaging/test-bundle.sh tests/run-offscreen.sh; do
+    bash -n "$script"
+done
 build test ../../tests/checks.pro
 build/test/checks
 if [[ ${1:-} == full ]]; then

@@ -1,0 +1,132 @@
+name: Flatpak
+
+on:
+  pull_request:
+    branches: [develop]
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build and test Flatpak (x86_64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    outputs:
+      artifact: ${{ steps.bundle.outputs.artifact-id }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Check version and select filename
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          version=$(awk '$1=="VERSION" && $2=="=" {print $3}' notepad.pro)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          if [[ "$GITHUB_EVENT_NAME" == release && "$TAG" != "v$version" ]]; then
+            echo "Release tag does not match VERSION in notepad.pro" >&2
+            exit 1
+          fi
+          echo "BUNDLE=ferno-pad-$version-x86_64.flatpak" >> "$GITHUB_ENV"
+
+      - name: Test release handling offline
+        run: python3 -IB tests/check-release.py
+
+      - name: Install Flatpak build tools
+        run: |
+          sudo apt-get update
+          # Flatpak validates the exported SVG through GDK Pixbuf.
+          sudo apt-get install -y --no-install-recommends flatpak flatpak-builder dbus-x11 librsvg2-common
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build and run Qt tests in the KDE SDK
+        run: |
+          flatpak-builder --user --install-deps-from=flathub --repo=repo \
+            build-dir packaging/local.notepad.Editor.json
+
+      - name: Bundle, install and test the packaged editor
+        run: |
+          mkdir dist
+          flatpak build-bundle --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            repo "dist/$BUNDLE" local.notepad.Editor
+          dbus-run-session -- bash packaging/test-bundle.sh "dist/$BUNDLE"
+          cd dist
+          sha256sum "$BUNDLE" > "$BUNDLE.sha256"
+          sha256sum --check "$BUNDLE.sha256"
+
+      - name: Store the tested files
+        id: bundle
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: flatpak-x86_64-${{ github.run_attempt }}
+          path: |
+            dist/*.flatpak
+            dist/*.flatpak.sha256
+          if-no-files-found: error
+          retention-days: 7
+          compression-level: 0
+
+  publish:
+    name: Attach verified release assets
+    if: github.event_name == 'release' && github.event.action == 'published'
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.build.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: dist
+
+      - name: Attach the bundle and checksum without replacing assets
+        working-directory: dist
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_ID: ${{ github.event.release.id }}
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[A-Za-z0-9.-]+)?$ ]]
+          bundle="ferno-pad-${TAG#v}-x86_64.flatpak"
+          test -s "$bundle"
+          sha256sum "$bundle" | cmp - "$bundle.sha256"
+
+          release() {
+            test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)" = "$GITHUB_SHA" ||
+              { echo "Release tag no longer matches the tested commit" >&2; return 1; }
+            gh api "repos/$GITHUB_REPOSITORY/releases/$RELEASE_ID" |
+              jq -e --arg tag "$TAG" 'select(.tag_name == $tag and .draft == false and .immutable != true)'
+          }
+          verify_asset() {
+            local file=$1 digest
+            digest="sha256:$(sha256sum "$file" | cut -d' ' -f1)"
+            jq -e --arg name "$file" --arg digest "$digest" \
+              'any(.assets[]; .name == $name and .state == "uploaded" and .digest == $digest)' \
+              <<< "$assets" >/dev/null || { echo "Mismatched release asset: $file" >&2; exit 1; }
+          }
+
+          assets=$(release)
+          missing=()
+          for file in "$bundle" "$bundle.sha256"; do
+            if jq -e --arg name "$file" 'any(.assets[]; .name == $name)' <<< "$assets" >/dev/null; then
+              verify_asset "$file"
+            else
+              missing+=("$file")
+            fi
+          done
+          for file in "${missing[@]}"; do
+            gh release upload "$TAG" "$file"
+          done
+          assets=$(release)
+          verify_asset "$bundle"
+          verify_asset "$bundle.sha256"

@@ -4,7 +4,7 @@ A local, tabbed plain-text editor for Linux. Direct autosave changes the file yo
 
 ## Development and verification
 
-Use a Linux system with a C++20 compiler, Make, Qt 6.8+ development files for Core, GUI, Widgets, Print Support and Test, and qmake6. Run `./verify.sh` from the checkout for the Standard checks. These also use Bash, Python 3 for documentation checks and clang-format. Run `./verify.sh full` with Clang and LLVM for coverage. Inspect results under `build/`. No credentials or system installation needed on the development machine. The build depends on distribution libraries and has no downloaded modules or package lock.
+Use a Linux system with a C++20 compiler, Make, Qt 6.8+ development files for Core, GUI, Widgets, Print Support and Test, and qmake6. Run `./verify.sh` from the checkout for the Standard checks. These also use Bash, Python 3, jq for the offline release checks and clang-format. Run `./verify.sh full` with Clang and LLVM for coverage. Inspect results under `build/`. No credentials or system installation needed on the development machine. The build depends on distribution libraries and has no downloaded modules or package lock.
 
 See [the implementation plan](docs/PLAN-001.md) for scope and test evidence and [the design](docs/ADR-001.md) for dependency and packaging decisions.
 
@@ -51,7 +51,21 @@ make -j4
 
 For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build directory. Keep the staged files together. The binary depends on the local Qt libraries. Rebuild against the target distribution's development packages. The Standard checks also require `desktop-file-validate` and `xmllint`.
 
-The [Flatpak recipe](packaging/local.notepad.Editor.json) is for local testing with Flatpak Builder and the KDE 6.11 SDK and runtime already available. From the repository root, use `flatpak-builder build/flatpak packaging/local.notepad.Editor.json` with an unused output directory. The recipe does not request general home or network access. Verify file portal access, Save As, replacement, reopening and printing before relying on that sandbox. No Flatpak package or multi-distribution support has been verified yet.
+## Flatpak builds and releases
+
+The [Flatpak workflow](.github/workflows/flatpak.yml) builds on pull requests targeting `develop` and when a GitHub release or prerelease is published. It runs the Qt tests inside the KDE SDK, installs the x86-64 bundle and checks that the editor creates its first draft. The workflow stores the bundle and checksum in the Actions run for seven days. PRs have no release upload step.
+
+For a release, set `VERSION` in [notepad.pro](notepad.pro) before tagging. Use the matching tag, for example `v0.2.0` for `0.2.0`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
+
+```sh
+sha256sum --check ferno-pad-0.2.0-x86_64.flatpak.sha256
+flatpak install --user ./ferno-pad-0.2.0-x86_64.flatpak
+flatpak run local.notepad.Editor
+```
+
+If publishing stops partway through, rerun only the failed job while its original artifact is available. It verifies existing assets and uploads missing ones. If an existing file differs, stop and investigate. The workflow never replaces a published asset. The original v0.1.0 release remains source-only.
+
+For local builds, install Flatpak Builder and the KDE 6.11 SDK and runtime. From the repository root, use `flatpak-builder build/flatpak packaging/local.notepad.Editor.json` with an unused output directory. The [manifest](packaging/local.notepad.Editor.json) requests no general home or network access. The automated startup check does not cover interactive file portals, Save As, printing or other distributions.
 
 See [architecture, testing and diagnostics](docs/ARCHITECTURE.md) for the save workflow and check details.
 
