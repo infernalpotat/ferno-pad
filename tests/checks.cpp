@@ -152,12 +152,19 @@ class Checks : public QObject {
         QApplication::processEvents();
         auto *tabs = w.findChild<QTabBar *>();
         auto *plus = w.findChild<QToolButton *>("newTab");
-        auto *menu = w.findChild<QMenuBar *>();
+        auto *menu = w.findChild<QMenuBar *>("commands");
         QVERIFY(tabs && menu && plus);
+        QVERIFY(menu->isVisible());
+        QVERIFY(!menu->actions().isEmpty());
+        QCOMPARE(tabs->parentWidget()->mapTo(&w, QPoint()).y(), 0);
         QVERIFY(tabs->mapTo(&w, tabs->rect().bottomLeft()).y() < menu->mapTo(&w, QPoint()).y());
         QVERIFY(menu->mapTo(&w, menu->rect().bottomLeft()).y() <
                 w.current()->mapTo(&w, QPoint()).y());
         QVERIFY(!menu->cornerWidget(Qt::TopRightCorner));
+        // Styles such as Breeze request the main window's empty default menu bar.
+        w.menuBar();
+        QApplication::processEvents();
+        QCOMPARE(tabs->parentWidget()->mapTo(&w, QPoint()).y(), 0);
         auto gap = [&] {
             return plus->mapTo(&w, QPoint()).x() -
                    tabs->mapTo(&w, tabs->tabRect(tabs->count() - 1).topRight()).x();
@@ -236,7 +243,10 @@ class Checks : public QObject {
         Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
         auto *page = w.current();
         const auto draft = page->path();
-        auto *file = w.findChild<QMenuBar *>()->actions().first()->menu();
+        auto *bar = w.findChild<QMenuBar *>("commands");
+        QVERIFY(bar && !bar->actions().isEmpty());
+        auto *file = bar->actions().first()->menu();
+        QVERIFY(file);
         QAction *saveAs = nullptr;
         for (auto *action : file->actions())
             if (action->shortcut() == QKeySequence("Ctrl+Shift+S"))
@@ -458,7 +468,7 @@ class Checks : public QObject {
                         return action->menu();
                 return nullptr;
             };
-            auto *bar = w.findChild<QMenuBar *>();
+            auto *bar = w.findChild<QMenuBar *>("commands");
             QVERIFY(bar);
             auto *view = submenu(bar, "View");
             QVERIFY(view);

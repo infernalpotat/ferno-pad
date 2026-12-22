@@ -71,7 +71,7 @@ void Window::applyTheme() {
         QString(R"(
 QMainWindow,QMenuBar,QStatusBar {background:%1; color:%3;}
 QWidget#titleStrip,QTabBar {background:%8; color:%3;}
-QMenuBar {padding:2px 6px;border:none;}
+QMenuBar#commands {padding:2px 6px;border:none;}
 QMenuBar::item {padding:6px 11px; border-radius:5px;}
 QMenuBar::item:selected,QPushButton:hover {background:%5;}
 QMenu {background:%2;color:%3;border:1px solid %6;padding:5px;}

@@ -11,6 +11,7 @@
 #include <QTextBlock>
 
 void Window::menus() {
+    commands->setObjectName("commands");
     commands->setNativeMenuBar(false);
     auto *file = commands->addMenu(QCoreApplication::translate("Window", "&File"));
     auto *create =

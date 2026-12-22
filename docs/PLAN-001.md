@@ -90,3 +90,9 @@ The owner requested first-line filename suggestions and a flat status bar. These
 Both new checks failed before implementation. All 30 Qt Test results passed with GCC, Clang and at 150% scaling. Critical coverage thresholds passed. Checked cancellation, an edited destination, Unicode, blank and long headings, path-like text, restoration of the named path in the picker and the top edge of every theme. Inspected the Forest preview. Tests used Qt's offscreen dialog. Desktop portals remain unverified.
 
 An additional offscreen run with the Breeze style passed the suggestion and appearance checks. The unrelated tab-position assertion in `streamlinedLayout` failed both on the unchanged baseline `a0ec83d` and with these changes. Kept the assertion and recorded this for separate investigation.
+
+## Follow-up · Breeze tab position
+
+Reproduced on `b023e1e`. Breeze requested an empty default menu bar above the custom title strip. Shared menu padding gave that bar four pixels of height. The test also measured the empty bar. Requesting the same bar with Fusion reproduced the offset. Scoped padding to the visible command row and targeted that row in menu tests. The layout test checks the top edge before and after requesting the default bar, along with the existing tab, menu and editor order.
+
+All 30 results passed with Breeze on GCC and Clang, with the default style, and at 150% with Breeze and Fusion. Critical coverage thresholds passed. Inspected the Breeze preview. Layout, title controls, keyboard navigation and appearance passed in an isolated virtual KWin Wayland session with Breeze. The temporary session reported desktop portal and PipeWire warnings. These checks did not use the file portal.
