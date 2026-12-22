@@ -1,5 +1,8 @@
+#include "search.h"
 #include "session.h"
 #include "storage.h"
+#include "window.h"
+#include <QTabBar>
 #include <QtTest>
 #include <sys/stat.h>
 #include <sys/xattr.h>
@@ -19,13 +22,15 @@ enum Fault {
     Attributes
 };
 thread_local Fault fault = None;
+std::atomic_bool failWorkerSync = false;
 } // namespace
 extern "C" {
 int __real_fsync(int fd);
 int __wrap_fsync(int fd) {
     struct stat s{};
     fstat(fd, &s);
-    if (fault == (S_ISDIR(s.st_mode) ? DirectorySync : DataSync)) {
+    if ((failWorkerSync && S_ISDIR(s.st_mode)) ||
+        fault == (S_ISDIR(s.st_mode) ? DirectorySync : DataSync)) {
         errno = ENOSPC;
         return -1;
     }
@@ -72,6 +77,236 @@ ssize_t __wrap_write(int fd, const void *buf, size_t size) {
 class Checks : public QObject {
     Q_OBJECT
   private slots:
+    void changedDraft() {
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        Window w(paths);
+        auto draft = w.current()->path();
+        store(draft, readFile(draft), "other");
+        w.current()->insertPlainText("local");
+        QVERIFY(!w.current()->flush());
+        QVERIFY(w.saveTo(root.filePath("copy"), {}));
+        QVERIFY(QFileInfo::exists(draft));
+        QCOMPARE(readFile(draft).bytes, "other");
+        w.newTab();
+        auto blank = w.current()->path();
+        store(blank, readFile(blank), "unrelated");
+        auto *tabs = w.findChild<QTabWidget *>();
+        tabs->tabCloseRequested(tabs->currentIndex());
+        QVERIFY(QFileInfo::exists(blank));
+        QCOMPARE(readFile(blank).bytes, "unrelated");
+    }
+    void postCommitRetry() {
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        Session s(paths);
+        auto path = s.draft();
+        {
+            QScopedValueRollback<Fault> injection(fault, DirectorySync);
+            QVERIFY_THROWS_EXCEPTION(Problem, s.saveTabs({path}, path, {}));
+            QVERIFY(s.tabs.isEmpty());
+            QVERIFY_THROWS_EXCEPTION(Problem, s.savePreferences("Paper", {}, false));
+        }
+        QVERIFY_THROWS_NO_EXCEPTION(s.saveTabs({path}, path, {}));
+        QVERIFY_THROWS_NO_EXCEPTION(s.savePreferences("Paper", {}, false));
+        Writer writer;
+        Page page(writer, path, {});
+        failWorkerSync = true;
+        page.insertPlainText("new");
+        QVERIFY(!page.flush());
+        failWorkerSync = false;
+        QCOMPARE(readFile(path).bytes, "new");
+        const auto synced = readFile(path);
+        QVERIFY(page.flush(true));
+        QCOMPARE(readFile(path), synced);
+    }
+    void incompatibleReplacement() {
+        QTemporaryDir root;
+        Writer writer;
+        auto dest = root.filePath("binary");
+        auto binary = store(dest, {}, QByteArray(5, 0));
+        auto draft = root.filePath("draft");
+        store(draft, {}, "replace");
+        Page page(writer, draft, {});
+        QVERIFY_THROWS_EXCEPTION(Problem, page.saveAs(dest, binary, root.filePath("backup")));
+        QCOMPARE(readFile(dest), binary);
+    }
+    void saveAsLifecycle() {
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        auto dest = root.filePath("document.txt");
+        Window w(paths);
+        auto *page = w.current();
+        auto draft = page->path();
+        page->insertPlainText("text");
+        QVERIFY(w.saveTo(dest, {}));
+        QVERIFY(!QFileInfo::exists(draft));
+        QCOMPARE(readFile(dest).bytes, "text");
+        w.openFile(dest);
+        QCOMPARE(w.current(), page);
+        page->insertPlainText("!");
+        QVERIFY(page->flush());
+        QCOMPARE(readFile(dest).bytes, "text!");
+        QCOMPARE(readFile(page->backup()).bytes, "text");
+        auto next = root.filePath("other");
+        auto earlier = store(next, {}, "old");
+        QVERIFY(w.saveTo(next, earlier));
+        QCOMPARE(readFile(page->backup()).bytes, "old");
+        QVERIFY_THROWS_EXCEPTION(Problem, page->saveAs(root.filePath("missing/dir"), {}, {}));
+        QCOMPARE(page->path(), next);
+        QCOMPARE(readFile(dest).bytes, "text!");
+        auto tabs = w.findChild<QTabWidget *>();
+        tabs->tabCloseRequested(0);
+        QVERIFY(w.current() != page);
+        QCOMPARE(tabs->count(), 1);
+        QVERIFY(w.close());
+    }
+    void pausedWrites() {
+        QTemporaryDir root;
+        auto file = root.filePath("paused");
+        store(file, {}, "a");
+        Writer writer;
+        auto backup = root.filePath("before");
+        store(backup, {}, "older");
+        Page page(writer, file, backup);
+        page.setPlainText("b");
+        QVERIFY(page.flush());
+        QCOMPARE(readFile(backup).bytes, "a");
+        page.setPlainText(QString(QChar::Null));
+        QTRY_VERIFY(!page.error().isEmpty());
+        page.setPlainText("fixed");
+        QVERIFY(!page.flush());
+        QVERIFY(page.flush(true));
+        QCOMPARE(readFile(file).bytes, "fixed");
+        QCOMPARE(readFile(backup).bytes, "a");
+    }
+    void tabsAndActions() {
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        Window w(paths);
+        auto *tabs = w.findChild<QTabWidget *>();
+        auto *first = w.current();
+        auto fire = [&](QString shortcut) {
+            for (auto *item : w.findChildren<QAction *>())
+                if (item->shortcuts().contains(QKeySequence(shortcut))) {
+                    item->trigger();
+                    return;
+                }
+            QFAIL("Missing action");
+        };
+        first->setPlainText("First");
+        fire("Ctrl+T");
+        auto *second = w.current();
+        second->setPlainText("Another");
+        fire("Ctrl+A");
+        fire("Ctrl+C");
+        second->moveCursor(QTextCursor::End);
+        fire("Ctrl+V");
+        QCOMPARE(second->content(), "AnotherAnother");
+        fire("Ctrl+Z");
+        QCOMPARE(second->content(), "Another");
+        fire("Ctrl+Y");
+        QCOMPARE(second->content(), "AnotherAnother");
+        fire("Ctrl+H");
+        fire("Alt+Z");
+        QCOMPARE(second->lineWrapMode(), QPlainTextEdit::NoWrap);
+        fire("Ctrl+=");
+        QCOMPARE(second->zoom, 110);
+        QCOMPARE(first->zoom, 100);
+        fire("Ctrl+0");
+        QCOMPARE(second->zoom, 100);
+        tabs->tabBar()->moveTab(1, 0);
+        QCOMPARE(first->content(), "First");
+        fire("Ctrl+Alt+S");
+        QCOMPARE(readFile(first->path()).bytes, "First");
+        QCOMPARE(readFile(second->path()).bytes, "AnotherAnother");
+        QVERIFY(w.close());
+    }
+    void conflictOnQuit() {
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        Window w(paths);
+        auto file = root.filePath("active");
+        auto initial = store(file, {}, "start");
+        w.openFile(file);
+        store(file, initial, "external");
+        w.current()->insertPlainText("local ");
+        QVERIFY(!w.close());
+        QVERIFY(!w.current()->error().isEmpty());
+        QCOMPARE(readFile(file).bytes, "external");
+        auto rescue = root.filePath("rescue");
+        QVERIFY(w.saveTo(rescue, {}));
+        QCOMPARE(readFile(rescue).bytes, "local start");
+        QVERIFY(w.close());
+    }
+    void writing() {
+        QTemporaryDir root;
+        const auto path = root.filePath("text");
+        const auto backup = root.filePath("backup");
+        store(path, {}, "one\r\ntwo");
+        Writer writer;
+        Page page(writer, path, backup);
+        page.moveCursor(QTextCursor::End);
+        for (int i = 0; i < 150; i++)
+            page.insertPlainText("λ");
+        QTRY_VERIFY(!page.pending());
+        QCOMPARE(page.error(), QString());
+        QCOMPARE(readFile(backup).bytes, "one\r\ntwo");
+        QCOMPARE(readFile(path).bytes,
+                 QByteArray("one\r\ntwo") + QString(150, QChar(955)).toUtf8());
+        store(path, readFile(path), "other");
+        page.insertPlainText("!");
+        QVERIFY(!page.flush());
+        QCOMPARE(readFile(path).bytes, "other");
+        QVERIFY(!page.error().isEmpty());
+        const auto copy = root.filePath("copy");
+        page.saveAs(copy, {}, root.filePath("copy-backup"));
+        page.insertPlainText("ok");
+        QVERIFY(page.flush());
+        QVERIFY(readFile(copy).bytes.endsWith("!ok"));
+        QCOMPARE(readFile(path).bytes, "other");
+    }
+    void searching() {
+        QPlainTextEdit editor;
+        editor.setPlainText("cat CAT catfish cat");
+        SearchBar bar;
+        bar.attach(&editor);
+        bar.query->setText("cat");
+        bar.replacement->setText("cats");
+        bar.whole->setChecked(true);
+        bar.matchCase->setChecked(true);
+        bar.replaceAll();
+        QCOMPARE(editor.toPlainText(), "cats CAT catfish cats");
+        editor.undo();
+        QCOMPARE(editor.toPlainText(), "cat CAT catfish cat");
+        editor.moveCursor(QTextCursor::Start);
+        QVERIFY(bar.find(true));
+        QCOMPARE(editor.textCursor().selectionStart(), 16);
+        bar.replaceOne();
+        QCOMPARE(editor.toPlainText(), "cat CAT catfish cats");
+    }
+    void startup() {
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        QString draft;
+        {
+            Window w(paths);
+            auto *editor = w.current();
+            QVERIFY(editor);
+            draft = editor->path();
+            editor->insertPlainText("Hello world🙂");
+            w.newTab();
+            QVERIFY(w.current() != editor);
+            w.current()->insertPlainText("Second");
+            QVERIFY(w.close());
+        }
+        {
+            Window w(paths);
+            QCOMPARE(w.current()->toPlainText(), "Second");
+            QCOMPARE(readFile(draft).bytes, QString("Hello world🙂").toUtf8());
+            QCOMPARE(w.findChildren<Page *>().size(), 2);
+        }
+    }
     void injectedFailures() {
         QTemporaryDir root;
         const QString path = root.filePath("data");

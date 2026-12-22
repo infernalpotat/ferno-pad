@@ -31,6 +31,10 @@ struct Version {
     bool operator==(const Version &) const = default;
 };
 
+// Replacement succeeded, but durability is uncertain. Reconcile before any retry.
+struct Unsynced : Problem {
+    Version replaced;
+};
 // Operations require regular local files and throw Problem on unsafe access.
 // An absent expected version means create exclusively. Never truncate in place.
 Version readFile(const QString &path);

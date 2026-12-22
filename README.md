@@ -7,3 +7,26 @@ A local, tabbed plain-text editor for Linux. Direct autosave changes the file yo
 Use a Linux system with a C++20 compiler, Make, Qt 6.8+ development files for Core, GUI, Widgets, Print Support and Test, and qmake6. Run `./verify.sh` from the checkout for the Standard checks. These also use Bash, Python 3 for documentation checks and clang-format. Run `./verify.sh full` with Clang and LLVM for coverage. Inspect results under `build/`. No credentials or system installation needed on the development machine. The build depends on distribution libraries and has no downloaded modules or package lock.
 
 See [the implementation plan](docs/PLAN-001.md) for scope and test evidence and [the design](docs/ADR-001.md) for dependency and packaging decisions.
+
+## Run
+
+From the checkout, run `./verify.sh` then `./build/app/linux-notepad`. Optional file arguments open in tabs. Start with a blank draft and type a short note. Quit and reopen to verify that the note returns. Use **File → Save as** to choose a new path. After that, every edit updates that file. Keep separate backups for important work.
+
+- **Ctrl+T** and **Ctrl+O** create or open tabs. **Ctrl+Tab** switches tabs. **Ctrl+W** explicitly closes a tab. Quitting retains the session.
+- **Ctrl+S** saves, **Ctrl+Shift+S** chooses a different destination, **Ctrl+Alt+S** flushes all tabs. An unnamed tab stays private until assigned a path.
+- **Ctrl+F** finds, **F3** and **Shift+F3** step through matches, **Ctrl+H** replaces and **Ctrl+G** goes to a line. Undo reverses an entire Replace All.
+- **View** controls the document font, zoom and word wrap. Formatting choices leave file bytes alone. **Ctrl+P** opens the print dialog.
+
+## File safety and recovery
+
+Edit ordinary local files in trusted directories. Support covers UTF-8, optionally with a byte order mark, and marked UTF-16, with consistent LF, CRLF or CR endings. Mixed endings, binary content, links and protected metadata may require a separate copy. Autosave checks for conflicting changes. If a save fails, keep the tab open and use Save As to a different path. A simultaneous write in another program can still race the final check. Forced termination can lose the last pending edit.
+
+**File → Open pre-edit copy** opens a separate draft of the named file before this session's first edit. Use it before closing the tab. Another session's first edit can replace this copy. Local data is unencrypted. Look under the following XDG roots, each in a `linux-notepad` subdirectory.
+
+| Contents | Default parent |
+| --- | --- |
+| Temporary plain-text drafts and pre-edit copies | `~/.local/share` |
+| Tab order, recent paths, active file and lock | `~/.local/state` |
+| Document fonts, wrapping and theme | `~/.config` |
+
+If the app reports incompatible state, stop it and preserve all three directories. Copy draft files elsewhere before opening them. Restore known-good metadata only after keeping the damaged files. If another instance owns the lock, use its File menu. Do not delete a live lock.

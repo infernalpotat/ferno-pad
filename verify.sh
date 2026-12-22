@@ -28,6 +28,7 @@ build() (
     qmake6 "$@"
     make -sj8
 )
+build app ../../notepad.pro
 build test ../../tests/checks.pro
 build/test/checks
 if [[ ${1:-} == full ]]; then

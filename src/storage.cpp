@@ -61,6 +61,17 @@ Version store(const QString &path, const std::optional<Version> &expected,
     Handle dir(::open(QFile::encodeName(parent).constData(), O_RDONLY | O_DIRECTORY | O_CLOEXEC));
     if (dir.fd < 0)
         failed();
+    const auto verifyTarget = [&] {
+        if (expected && readFile(path) != *expected)
+            throw Problem{QObject::tr(
+                "This file changed outside Notepad. Use Save As to keep your edits separately.")};
+    };
+    if (expected && bytes == expected->bytes) {
+        verifyTarget();
+        if (fsync(dir.fd))
+            failed();
+        return *expected;
+    }
     const QByteArray target = QFile::encodeName(path);
     QTemporaryFile temp(parent + "/.notepad-XXXXXX");
     if (!temp.open())
@@ -71,30 +82,32 @@ Version store(const QString &path, const std::optional<Version> &expected,
     if (staged.isEmpty())
         failed();
     const int fd = temp.handle();
+    if (::write(fd, bytes.constData(), bytes.size()) != bytes.size())
+        throw Problem{QObject::tr("Incomplete write. Check disk space or use Save As.")};
+
+    if (::lseek(fd, 0, SEEK_SET) < 0 || contents(fd) != bytes)
+        throw Problem{QObject::tr("Save verification failed. The original is unchanged.")};
+
+    verifyTarget();
     if (expected) {
         Handle original(::open(target.constData(), O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK));
         inspect(original.fd, true);
         if (fchown(fd, -1, expected->group) || fchmod(fd, expected->mode & 0777))
             failed();
     }
-    if (::write(fd, bytes.constData(), bytes.size()) != bytes.size())
-        throw Problem{QObject::tr("Incomplete write. Check disk space or use Save As.")};
     if (fsync(fd))
         failed();
     auto next = inspect(fd, true);
-    if (::lseek(fd, 0, SEEK_SET) < 0 || contents(fd) != bytes)
-        throw Problem{QObject::tr("Save verification failed. The original is unchanged.")};
     next.bytes = bytes;
-    if (expected && readFile(path) != *expected)
-        throw Problem{QObject::tr(
-            "This file changed outside Notepad. Use Save As to keep your edits separately.")};
+    verifyTarget();
     if (::renameat2(dir.fd, QFileInfo(staged).fileName().toLocal8Bit().constData(), dir.fd,
                     QFileInfo(path).fileName().toLocal8Bit().constData(),
                     expected ? 0 : RENAME_NOREPLACE))
         failed();
     temp.setAutoRemove(false);
     if (fsync(dir.fd))
-        throw Problem{QObject::tr("The file was replaced but the disk did not confirm it. Check "
-                                  "the file and save a separate copy.")};
+        throw Unsynced{{QObject::tr("The file was replaced but the disk did not confirm it. Check "
+                                    "the file and save a separate copy.")},
+                       next};
     return next;
 }

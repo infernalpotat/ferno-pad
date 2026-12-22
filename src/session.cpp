@@ -52,6 +52,14 @@ QStringList pathsFrom(const QJsonValue &value) {
     }
     return list;
 }
+void commit(const QString &path, std::optional<Version> &version, const QByteArray &bytes) {
+    try {
+        version = store(path, version, bytes);
+    } catch (const Unsynced &e) {
+        version = e.replaced;
+        throw;
+    }
+}
 QByteArray json(QJsonObject object) {
     object.insert("version", 1);
     return QJsonDocument(object).toJson();
@@ -99,7 +107,7 @@ void Session::saveTabs(const QStringList &order, const QString &selected,
     auto bytes = json({{"tabs", QJsonArray::fromStringList(order)},
                        {"active", selected},
                        {"recent", QJsonArray::fromStringList(history)}});
-    stateVersion = store(paths.state + "/session.json", stateVersion, bytes);
+    commit(paths.state + "/session.json", stateVersion, bytes);
     tabs = order;
     active = selected;
     recent = history;
@@ -110,7 +118,7 @@ void Session::savePreferences(const QString &palette, const QMap<QString, QStrin
     for (auto it = styles.begin(); it != styles.end(); ++it)
         obj.insert(it.key(), it.value());
     auto bytes = json({{"theme", palette}, {"fonts", obj}, {"wrap", wrapping}});
-    configVersion = store(paths.config + "/preferences.json", configVersion, bytes);
+    commit(paths.config + "/preferences.json", configVersion, bytes);
     theme = palette;
     fonts = styles;
     wrap = wrapping;
