@@ -1,8 +1,12 @@
 include(common.pri)
 TARGET = linux-notepad
-VERSION = 0.1.0
+VERSION = 0.1.1
 DEFINES += NOTEPAD_VERSION=\\\"$$VERSION\\\"
 SOURCES += main.cpp
+# Recompile the version embedded in main.cpp when the project file changes.
+versionedMain.target = main.o
+versionedMain.depends = $$relative_path($$_PRO_FILE_, $$OUT_PWD)
+QMAKE_EXTRA_TARGETS += versionedMain
 isEmpty(PREFIX): PREFIX = /usr
 target.path = $$PREFIX/bin
 desktop.files = packaging/local.notepad.Editor.desktop
