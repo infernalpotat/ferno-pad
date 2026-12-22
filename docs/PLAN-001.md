@@ -52,7 +52,7 @@ Baseline on 22 December 2026 was an empty repository on unborn master, no remote
 | Approved increment | Evidence required before completion | Status |
 | --- | --- | --- |
 | docs(plan) · Record approved scope and design | Inspect links, approval boundaries and clean baseline | Approved |
-| feat(storage) · Preserve files, drafts and sessions | Test-first round trips, generated Unicode cases, format rejection, metadata, conflict detection, permissions, write and sync faults, interrupted saves, damaged state, lock contention and rollback | Pending |
+| feat(storage) · Preserve files, drafts and sessions | Test-first round trips, generated Unicode cases, format rejection, metadata, conflict detection, permissions, write and sync faults, interrupted saves, damaged state, lock contention and rollback | Verified locally with GCC 16 and Clang 23. Nine Qt Test results including setup and teardown. Format 100% lines and branches, session 100% and 91.89%, storage 98.81% and 98.18%. Synthetic faults include failed writes and sync before and after replacement. |
 | feat(editor) · Edit and recover tabbed documents | Test launch, new tab, switching, close, forced termination, in-flight saves, Save As cancellation and failure, multi-file partial failures, recovery, undo and search boundaries | Pending |
 | feat(desktop) · Complete appearance and Linux integration | Exercise themes, fonts, zoom, accessibility, keyboard, scaling, printing to an isolated file, staged install, launcher and packaging checks | Pending |
 
