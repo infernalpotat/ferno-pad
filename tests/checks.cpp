@@ -5,6 +5,7 @@
 #include <QDialogButtonBox>
 #include <QFileDialog>
 #include <QLayout>
+#include <QMenu>
 #include <QMenuBar>
 #include <QPushButton>
 #include <QTabBar>
@@ -93,15 +94,11 @@ class Checks : public QObject {
         auto *tabs = w.findChild<QTabBar *>();
         auto *plus = w.findChild<QToolButton *>("newTab");
         auto *menu = w.findChild<QMenuBar *>();
-        auto *gear = w.findChild<QToolButton *>("themePicker");
-        QVERIFY(tabs && menu && plus && gear);
+        QVERIFY(tabs && menu && plus);
         QVERIFY(tabs->mapTo(&w, tabs->rect().bottomLeft()).y() < menu->mapTo(&w, QPoint()).y());
         QVERIFY(menu->mapTo(&w, menu->rect().bottomLeft()).y() <
                 w.current()->mapTo(&w, QPoint()).y());
-        QVERIFY(gear->menu());
-        QCOMPARE(gear->toolButtonStyle(), Qt::ToolButtonIconOnly);
-        QVERIFY(!gear->icon().isNull());
-        QVERIFY(!gear->accessibleName().isEmpty());
+        QVERIFY(!menu->cornerWidget(Qt::TopRightCorner));
         auto gap = [&] {
             return plus->mapTo(&w, QPoint()).x() -
                    tabs->mapTo(&w, tabs->tabRect(tabs->count() - 1).topRight()).x();
@@ -351,9 +348,22 @@ class Checks : public QObject {
             w.current()->setPlainText("Second");
             w.findChild<QTabBar *>()->setCurrentIndex(0);
             const auto content = w.current()->content();
+            auto submenu = [](const QWidget *parent, const QString &title) -> QMenu * {
+                for (auto *action : parent->actions())
+                    if (action->text().remove('&') == title)
+                        return action->menu();
+                return nullptr;
+            };
+            auto *bar = w.findChild<QMenuBar *>();
+            QVERIFY(bar);
+            auto *view = submenu(bar, "View");
+            QVERIFY(view);
+            auto *themes = submenu(view, "Theme");
+            QVERIFY(themes);
             for (QString name : {"Light", "Midnight", "Forest", "Paper", "Charcoal"}) {
-                auto *action = w.findChild<QAction *>("theme-" + name);
+                auto *action = themes->findChild<QAction *>("theme-" + name);
                 QVERIFY(action);
+                QVERIFY(themes->actions().contains(action));
                 action->trigger();
                 QCOMPARE(w.current()->content(), content);
                 QVERIFY(action->isChecked());

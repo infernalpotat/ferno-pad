@@ -35,7 +35,7 @@ If the app reports incompatible state, stop it and preserve all three directorie
 
 Tabs share the title bar with the window controls. Click **+** beside the tabs to create a draft. Drag the empty area to move the window or double-click it to maximize or restore. Drag an edge or corner to resize. The window manager handles movement and resizing.
 
-Open the gear below the window controls or **View** and choose **Theme** for Light, Charcoal, Midnight, Forest or Paper. Charcoal is the closest match to the dark reference layout. Font choices are saved by file path and follow a draft through Save As.
+Open **View → Theme** for Light, Charcoal, Midnight, Forest or Paper. Charcoal is the closest match to the dark reference layout. Font choices are saved by file path and follow a draft through Save As.
 
 For a native build without the test tools, start in the checkout and run the following commands.
 

@@ -1,9 +1,8 @@
 #include "window.h"
 #include <QActionGroup>
 #include <QCoreApplication>
-#include <QMenuBar>
+#include <QMenu>
 #include <QPainter>
-#include <QToolButton>
 
 namespace {
 struct Theme {
@@ -19,23 +18,6 @@ const Theme themes[] = {{"Light", "#ffffff", "#f3f4f6", "#202124", "#4d5562", "#
                          "#237152", "#091713"},
                         {"Paper", "#fffaf0", "#f4ecdc", "#352d24", "#68543d", "#ebe0cd", "#daceb7",
                          "#92532b", "#e8ddc8"}};
-QIcon gearIcon(const QColor &ink) {
-    QPixmap pixels(44, 44);
-    pixels.setDevicePixelRatio(2);
-    pixels.fill(Qt::transparent);
-    QPainter p(&pixels);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.translate(11, 11);
-    p.setPen(QPen(ink, 1.4, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
-    QPolygonF outline;
-    for (int i = 0; i < 8; i++) {
-        for (QPointF point : QPolygonF{{-2.25, -6.5}, {-1.4, -8.5}, {1.4, -8.5}, {2.25, -6.5}})
-            outline.append(QTransform().rotate(45 * i).map(point));
-    }
-    p.drawPolygon(outline);
-    p.drawEllipse(QPointF(), 2.8, 2.8);
-    return QIcon(pixels);
-}
 QIcon swatch(const Theme &theme) {
     QPixmap pixmap(32, 32);
     pixmap.setDevicePixelRatio(2);
@@ -54,14 +36,6 @@ QIcon swatch(const Theme &theme) {
 void Window::themeMenu(QMenu *view) {
     auto *menu = view->addMenu(QCoreApplication::translate("Window", "Theme"));
     auto *group = new QActionGroup(menu);
-    auto *picker = new QToolButton;
-    picker->setObjectName("themePicker");
-    picker->setToolButtonStyle(Qt::ToolButtonIconOnly);
-    picker->setPopupMode(QToolButton::InstantPopup);
-    picker->setMenu(view);
-    picker->setIconSize(QSize(21, 21));
-    picker->setAccessibleName(QCoreApplication::translate("Window", "Appearance settings"));
-    commands->setCornerWidget(picker);
     for (const auto &theme : themes) {
         auto *item = menu->addAction(swatch(theme), theme.name);
         item->setObjectName("theme-" + theme.name);
@@ -80,10 +54,6 @@ void Window::applyTheme() {
         if (theme.name == session.theme)
             chosen = &theme;
     const auto &t = *chosen;
-    auto *picker = findChild<QToolButton *>("themePicker");
-    picker->setIcon(gearIcon(QColor(t.ink)));
-    picker->setToolTip(
-        QCoreApplication::translate("Window", "Appearance settings (%1)").arg(t.name));
     findChild<QAction *>("theme-" + t.name)->setChecked(true);
     QPalette colors = palette();
     for (auto role :
@@ -117,8 +87,6 @@ QToolButton,QPushButton {background:transparent;color:%3;border:1px solid transp
 QPushButton {background:%2;border-color:%6;padding:5px 10px;}
 QToolButton#closeTab {color:%4;font-size:13pt;min-width:24px;min-height:24px;}
 QToolButton#newTab {font-size:16pt;min-width:32px;min-height:30px;margin:5px 6px;}
-QToolButton#themePicker {min-width:34px;min-height:29px;margin-right:6px;}
-QToolButton#themePicker::menu-indicator {image:none;width:0;}
 QToolButton[caption="true"] {border-radius:0;}
 QToolButton:hover {background:%5;color:%3;}
 QToolButton#closeWindow:hover {background:#c42b35;}
