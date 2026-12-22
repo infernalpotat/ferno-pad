@@ -23,3 +23,5 @@ See [ADR-002](ADR-002.md) for the tooling and permissions. The baseline lacked a
 ### Hosted verification
 
 The first [PR build](https://github.com/infernalpotat/ferno-pad/actions/runs/50959573078) installed the KDE 6.11 SDK and runtime. The SDK could not find the native distribution command `qmake6`. The Flatpak recipe now uses `qmake` for the editor and tests, checking the major version before building. Local reproduction rejected Qt 5 as intended. The native build retains `qmake6`.
+
+The [second build](https://github.com/infernalpotat/ferno-pad/actions/runs/50959960549) passed 31 tests inside the SDK with Qt 6.11.3. Export failed at SVG validation. Ubuntu installed the rendering library without its recommended GDK Pixbuf loader. The runner now explicitly installs `librsvg2-common`. The SVG and Flatpak validation remain unchanged.
