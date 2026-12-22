@@ -7,6 +7,7 @@
 #include <QPushButton>
 #include <QStatusBar>
 #include <QTabBar>
+#include <QTextBlock>
 #include <QToolButton>
 #include <QVBoxLayout>
 Page *Window::at(int i) const {
@@ -95,6 +96,12 @@ void Window::add(const QString &path) {
     connect(page, &Page::selectionChanged, this, &Window::refresh);
     pages->addWidget(page);
     int i = tabs->addTab(page->windowTitle());
+    if (draft) {
+        connect(page->document(), &QTextDocument::contentsChange, this, [this, page](int position) {
+            if (page->backup().isEmpty() && position < page->document()->firstBlock().length())
+                labelTab(pages->indexOf(page), false);
+        });
+    }
     auto *closeButton = new QToolButton;
     closeButton->setText("×");
     closeButton->setObjectName("closeTab");
@@ -244,7 +251,7 @@ void Window::closeTab(int index) {
         auto *question =
             new QLabel(QCoreApplication::translate(
                            "Window", "Save %1 as a file or discard its text permanently?")
-                           .arg(page->windowTitle()));
+                           .arg(draftTitle(page)));
         question->setTextFormat(Qt::PlainText);
         layout->addWidget(question);
         auto *buttons = new QDialogButtonBox(QDialogButtonBox::Save | QDialogButtonBox::Discard |

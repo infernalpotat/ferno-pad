@@ -76,3 +76,9 @@ The owner chose a single row for tabs and custom Linux window controls. This sta
 - The original 26 results passed before the change. Both new layout and title-control tests failed against the old interface. Existing tab tests now target the visible tab bar. The layout checks also exercise reordering, overflow, closing another tab, reverse keyboard navigation and status text.
 - Full checks passed with 28 Qt Test results on both builds. Overall measured coverage was 88.79% lines and 81.84% branches, with all critical thresholds met. Standard checks at 150% scale passed. Inspected five theme previews and the narrow layout.
 - In an isolated virtual KWin Wayland session, initial keyboard input preceded activation. Added an explicit window activation check before key input. The layout, window-control, keyboard and appearance scenarios passed on rerun. Maximize, restore, minimize, close with a pending edit and resize cursor regions were exercised. Physical dragging, compositor snap behavior, X11 and assistive software remain unverified.
+
+## Follow-up · Draft tab titles
+
+The owner requested live first-line titles until Save As. This small, low-risk UI change uses the same title in the tab and close prompt. Blank first lines keep their numbered fallback. Draft text stays out of the desktop window title. Storage and session formats are unchanged.
+
+The new test failed on the previous numbered title, then passed for editing, undo, Unicode, long and blank lines, reordered tabs, restoration and Save As. All 29 Qt Test results passed with GCC, Clang and at 150% scaling. Critical coverage thresholds passed. Inspected the Charcoal preview offscreen.

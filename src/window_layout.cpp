@@ -90,18 +90,32 @@ void Window::setupStatus() {
     for (auto *item : {characters, status, zoom, details})
         item->setProperty("divider", true);
 }
+QString Window::draftTitle(const Page *page) const {
+    const auto line = page->document()->firstBlock().text().trimmed();
+    if (line.isEmpty())
+        return page->windowTitle();
+    // Bound long lines in the close prompt as well as the tab.
+    const auto metrics = tabs->fontMetrics();
+    return metrics.elidedText(line, Qt::ElideRight, 32 * metrics.height());
+}
+void Window::labelTab(int index, bool duplicate) {
+    auto *page = at(index);
+    QString label = page->windowTitle();
+    if (page->backup().isEmpty())
+        label = draftTitle(page);
+    else if (duplicate)
+        label += " — " + QFileInfo(page->path()).absolutePath();
+    if (!page->error().isEmpty())
+        label.prepend("! ");
+    tabs->setTabText(index, label.replace("&", "&&"));
+}
 void Window::labels() {
     QHash<QString, int> counts;
     for (int i = 0; i < tabs->count(); i++)
         ++counts[at(i)->windowTitle()];
     for (int i = 0; i < tabs->count(); i++) {
         auto *p = at(i);
-        QString label = p->windowTitle();
-        if (!p->backup().isEmpty() && counts.value(label) > 1)
-            label += " — " + QFileInfo(p->path()).absolutePath();
-        if (!p->error().isEmpty())
-            label.prepend("! ");
-        tabs->setTabText(i, label.replace("&", "&&"));
+        labelTab(i, counts.value(p->windowTitle()) > 1);
         tabs->setTabToolTip(i, p->backup().isEmpty()
                                    ? QCoreApplication::translate("Window", "Private draft")
                                    : p->path().toHtmlEscaped());

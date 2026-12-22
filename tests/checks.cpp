@@ -84,6 +84,49 @@ ssize_t __wrap_write(int fd, const void *buf, size_t size) {
 class Checks : public QObject {
     Q_OBJECT
   private slots:
+    void draftTabTitles() {
+        QTemporaryDir dir;
+        Locations paths{dir.filePath("data"), dir.filePath("state"), dir.filePath("config")};
+        {
+            Window w(paths);
+            auto *tabs = w.findChild<QTabBar *>();
+            auto *draft = w.current();
+            const auto fallback = tabs->tabText(0);
+            QVERIFY(!fallback.isEmpty());
+            draft->insertPlainText("Café & tea\nShopping list");
+            QCOMPARE(tabs->tabText(0), "Café && tea"); // Qt escapes literal ampersands.
+            draft->insertPlainText(" for Friday");
+            QCOMPARE(tabs->tabText(0), "Café && tea");
+            draft->moveCursor(QTextCursor::Start);
+            draft->insertPlainText("Menu\n");
+            QCOMPARE(tabs->tabText(0), "Menu");
+            draft->undo();
+            QCOMPARE(tabs->tabText(0), "Café && tea");
+            const QString longLine = QString("Notes ").repeated(500);
+            draft->setPlainText(longLine);
+            QVERIFY(tabs->tabText(0).startsWith("Notes"));
+            QVERIFY(tabs->tabText(0).size() < longLine.size());
+            QCOMPARE(draft->content(), longLine);
+            draft->setPlainText("  \t\nSecond line");
+            QCOMPARE(tabs->tabText(0), fallback);
+            w.newTab();
+            w.current()->setPlainText("Other draft");
+            tabs->moveTab(0, 1);
+            draft->setPlainText("  Weekend plans  \nMeet at noon");
+            QCOMPARE(tabs->tabText(0), "Other draft");
+            QCOMPARE(tabs->tabText(1), "Weekend plans");
+            tabs->setCurrentIndex(1);
+            QVERIFY(w.close());
+        }
+        Window restored(paths);
+        auto *tabs = restored.findChild<QTabBar *>();
+        QCOMPARE(tabs->tabText(1), "Weekend plans");
+        QVERIFY(restored.saveTo(dir.filePath("plans.txt"), {}));
+        QCOMPARE(tabs->tabText(1), "plans.txt");
+        restored.current()->setPlainText("New heading");
+        QCOMPARE(tabs->tabText(1), "plans.txt");
+        QVERIFY(restored.close());
+    }
     void streamlinedLayout() {
         QTemporaryDir dir;
         Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});

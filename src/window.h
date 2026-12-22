@@ -32,6 +32,8 @@ class Window : public QMainWindow {
     void setupStatus();
     void themeMenu(QMenu *view);
     void applyTheme();
+    QString draftTitle(const Page *page) const;
+    void labelTab(int index, bool duplicate);
     void labels();
     void refresh();
     void report(const QString &message);
