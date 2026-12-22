@@ -1,0 +1,60 @@
+# Linux Notepad
+
+A local, tabbed plain-text editor for Linux. Direct autosave changes the file you opened. Use disposable examples while evaluating the project.
+
+## Development and verification
+
+Use a Linux system with a C++20 compiler, Make, Qt 6.8+ development files for Core, GUI, Widgets, Print Support and Test, and qmake6. Run `./verify.sh` from the checkout for the Standard checks. These also use Bash, Python 3 for documentation checks and clang-format. Run `./verify.sh full` with Clang and LLVM for coverage. Inspect results under `build/`. No credentials or system installation needed on the development machine. The build depends on distribution libraries and has no downloaded modules or package lock.
+
+See [the implementation plan](docs/PLAN-001.md) for scope and test evidence and [the design](docs/ADR-001.md) for dependency and packaging decisions.
+
+## Run
+
+From the checkout, run `./verify.sh` then `./build/app/linux-notepad`. Optional file arguments open in tabs. Start with a blank draft and type a short note. Quit and reopen to verify that the note returns. Use **File → Save as** to choose a new path. After that, every edit updates that file. Keep separate backups for important work.
+
+Draft tabs show the first line as you type. **Save As** suggests that line as an editable filename with a `.txt` extension. Long headings are shortened and path separators become spaces. A blank first line keeps the numbered **Untitled** label and suggests a name like `Untitled 1.txt`. After saving, the tab and **Save As** use the current filename.
+
+- **Ctrl+T** and **Ctrl+O** create or open tabs. **Ctrl+Tab** and **Ctrl+Shift+Tab** switch tabs in either direction. **Ctrl+W** explicitly closes a tab. Quitting retains the session.
+- **Ctrl+S** saves, **Ctrl+Shift+S** chooses a different destination, **Ctrl+Alt+S** flushes all tabs. An unnamed tab stays private until assigned a path.
+- **Ctrl+F** finds, **F3** and **Shift+F3** step through matches, **Ctrl+H** replaces and **Ctrl+G** goes to a line. Undo reverses an entire Replace All.
+- **View** controls the document font, zoom and word wrap. Formatting choices leave file bytes alone. **Ctrl+P** opens the print dialog.
+
+## File safety and recovery
+
+Edit ordinary local files in trusted directories. Support covers UTF-8, optionally with a byte order mark, and marked UTF-16, with consistent LF, CRLF or CR endings. Mixed endings, binary content, links and protected metadata may require a separate copy. Autosave checks for conflicting changes. If a save fails, keep the tab open and use Save As to a different path. A simultaneous write in another program can still race the final check. Forced termination can lose the last pending edit.
+
+**File → Open pre-edit copy** opens a separate draft of the named file before this session's first edit. Use it before closing the tab. Another session's first edit can replace this copy. Local data is unencrypted. Look under the following XDG roots, each in a `linux-notepad` subdirectory.
+
+| Contents | Default parent |
+| --- | --- |
+| Temporary plain-text drafts and pre-edit copies | `~/.local/share` |
+| Tab order, recent paths, active file and lock | `~/.local/state` |
+| Document fonts, wrapping and theme | `~/.config` |
+
+If the app reports incompatible state, stop it and preserve all three directories. Copy draft files elsewhere before opening them. Restore known-good metadata only after keeping the damaged files. If another instance owns the lock, use its File menu. Do not delete a live lock.
+
+## Themes and packaging
+
+Tabs share the title bar with the window controls. Click **+** beside the tabs to create a draft. Drag the empty area to move the window or double-click it to maximize or restore. Drag an edge or corner to resize. The window manager handles movement and resizing.
+
+Open **View → Theme** for Light, Charcoal, Midnight, Forest or Paper. Charcoal is the closest match to the dark reference layout. Font choices are saved by file path and follow a draft through Save As.
+
+For a native build without the test tools, start in the checkout and run the following commands.
+
+```sh
+mkdir -p build/app
+cd build/app
+qmake6 ../../notepad.pro PREFIX=/usr
+make -j4
+./linux-notepad
+```
+
+For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build directory. Keep the staged files together. The binary depends on the local Qt libraries. Rebuild against the target distribution's development packages. The Standard checks also require `desktop-file-validate` and `xmllint`.
+
+The [Flatpak recipe](packaging/local.notepad.Editor.json) is for local testing with Flatpak Builder and the KDE 6.11 SDK and runtime already available. From the repository root, use `flatpak-builder build/flatpak packaging/local.notepad.Editor.json` with an unused output directory. The recipe does not request general home or network access. Verify file portal access, Save As, replacement, reopening and printing before relying on that sandbox. No Flatpak package or multi-distribution support has been verified yet.
+
+See [architecture, testing and diagnostics](docs/ARCHITECTURE.md) for the save workflow and check details.
+
+## License
+
+The editor source is available under the [MIT License](LICENSE). Qt and other system libraries retain their own licenses.

@@ -47,17 +47,64 @@ The owner chose direct saves over saving only session copies. Other programs can
 
 ## Implementation roadmap and evidence
 
-Baseline on 22 December 2026 was an empty repository on unborn master, no remotes, commits, other worktrees, tracked files, checks or CI. No develop branch exists. Approved local Git sequence is a planning baseline on develop after approval, then codex/linux-notepad from that baseline for verified work. No merge, release or push.
+Baseline on 22 December 2026 was an empty repository on unborn master, no remotes, commits, other worktrees, tracked files, checks or CI. There was no develop branch. Approved local Git sequence is a planning baseline on develop after approval, then codex/linux-notepad from that baseline for verified work. No merge, release or push.
 
 | Approved increment | Evidence required before completion | Status |
 | --- | --- | --- |
-| docs(plan) · Record approved scope and design | Inspect links, approval boundaries and clean baseline | Approved |
-| feat(storage) · Preserve files, drafts and sessions | Test-first round trips, generated Unicode cases, format rejection, metadata, conflict detection, permissions, write and sync faults, interrupted saves, damaged state, lock contention and rollback | Pending |
-| feat(editor) · Edit and recover tabbed documents | Test launch, new tab, switching, close, forced termination, in-flight saves, Save As cancellation and failure, multi-file partial failures, recovery, undo and search boundaries | Pending |
-| feat(desktop) · Complete appearance and Linux integration | Exercise themes, fonts, zoom, accessibility, keyboard, scaling, printing to an isolated file, staged install, launcher and packaging checks | Pending |
+| docs(plan) · Record approved scope and design | Inspect links, approval boundaries and clean baseline | Recorded in `6294c60` on develop. |
+| feat(storage) · Preserve files, drafts and sessions | Test-first round trips, generated Unicode cases, format rejection, metadata, conflict detection, permissions, write and sync faults, interrupted saves, damaged state, lock contention and rollback | `b1c868d` verified locally with GCC 16 and Clang 23. Nine Qt Test results including setup and teardown. Format 100% lines and branches, session 100% and 91.89%, storage 98.81% and 98.18%. Synthetic faults include failed writes and sync before and after replacement. |
+| feat(editor) · Edit and recover tabbed documents | Test launch, new tab, switching, close, forced termination, in-flight saves, Save As cancellation and failure, multi-file partial failures, recovery, undo and search boundaries | `04d88ce` verified native build and 19 passing Qt Test results. Page autosave 98.46% lines and 90.91% branches. Independent review identified stale draft removal, permissions before verification, nontext overwrite and post-rename retry. Addressed with version checks, private staging, format validation and retry reconciliation. |
+| feat(desktop) · Complete appearance and Linux integration | Exercise themes, fonts, zoom, accessibility, keyboard, scaling, printing to an isolated file, staged install, launcher and packaging checks | Native staging and offscreen workflow checks passed. Flatpak recipe supplied, runtime unverified. |
 
 Run focused checks per change. Provide one automated Standard command for a clean build, formatting, analysis, structure, unit, integration, regression and documentation checks. Full adds coverage per critical component (95% lines and 90% branches), contracts, architecture, security and end-to-end checks. Add stress, crash and fault injection for integrity. Review implementation and tests separately and obtain read-only independent review. Record observations and any unverified native sessions, distributions or tools. No lowering of gates.
 
-## Resume point
+## Local review · 22 December 2026
 
-Owner approval recorded. On resumption reconcile the working tree, approvals, dependencies and tests. A failed phase stays uncommitted until corrected. Record actual checks, deviations, risks, commits and final review here.
+The approved local build is implemented. The roadmap above doubles as the project progress record. The [architecture overview](ARCHITECTURE.md) combines the glossary, runtime and diagnostic notes. No approved debt or changes to global standards. No integration or publication.
+
+- Ran `./verify.sh full` on CachyOS x86-64. Both GCC and Clang builds produced 26 passing Qt Test results each, including setup and teardown. Repeated Standard checks at 150% scaling, also 26 passing. The Qt offscreen backend was used. Appearance tests generated previews with synthetic notes. Keyboard selection, search, focus, save cancellation, explicit discard, partial Save All, tab order, separate fonts, recovery after an abrupt child exit, 150 rapid edits and print-to-PDF passed.
+- LLVM source coverage across measured src files was 87.82% lines and 81.22% branches. Critical format was 100% and 100%, storage 98.00% and 93.44%, session 100% and 91.89%, page 98.53% and 90.91%. The Full script enforces each floor on those components. Presentation and menu actions use additional scenario checks. Entry point coverage is separate from these numbers.
+- Independent review and targeted re-review led to draft cleanup guards, staging metadata checks, format guards and post-replacement retry handling. A backup directory sync failure originally poisoned retry by returning the backup identity. A failing regression reproduced this. The corrected worker distinguishes that error from the destination failure. The separate source and test reviews retained regression protection.
+- A standalone Clang analyzer flagged Qt callback ownership under the original invocation. Replaced it with a context-bound zero-delay Qt task on the same serial thread. Re-analysis was clean. The 26-result GCC AddressSanitizer, LeakSanitizer and UndefinedBehaviorSanitizer run passed with an isolated home outside the sandbox after sandbox restrictions prevented leak inspection. A subsequent appearance-only palette adjustment was covered by the final Full run. No warning suppressions. Automated dedicated secret scanning was unavailable. Used staged pattern checks and manual review.
+- Desktop entry validation, SVG parsing, manifest JSON parsing, native staged installation and a fresh build using only files in the Flatpak recipe passed. The staged executable opened a synthetic Unicode filename and left its CRLF bytes intact. No personal files were used. A second distribution, Flatpak Builder and KDE SDK, real Wayland or X11 interaction, native portals, screen reader and physical printing remain unverified. Do not infer distribution readiness from native staging.
+- Remaining risks are the accepted autosave timing, external writer race, unencrypted recovery copies and limits of ordinary local file handling. Reconcile the checkout and approvals before expanding scope.
+
+## Follow-up · Integrated tab and title bar · 22 December 2026
+
+The owner chose a single row for tabs and custom Linux window controls. This standard, moderate-risk UI change continues on `codex/linux-notepad` from `5cd3fa6`. The project remains substantial with high data risk. No file, preference schema, dependency or recovery policy changes. Kept existing theme choices and visible autosave feedback. A separate native title bar would have retained compositor-provided controls at the cost of another row.
+
+- The original 26 results passed before the change. Both new layout and title-control tests failed against the old interface. Existing tab tests now target the visible tab bar. The layout checks also exercise reordering, overflow, closing another tab, reverse keyboard navigation and status text.
+- Full checks passed with 28 Qt Test results on both builds. Overall measured coverage was 88.79% lines and 81.84% branches, with all critical thresholds met. Standard checks at 150% scale passed. Inspected five theme previews and the narrow layout.
+- In an isolated virtual KWin Wayland session, initial keyboard input preceded activation. Added an explicit window activation check before key input. The layout, window-control, keyboard and appearance scenarios passed on rerun. Maximize, restore, minimize, close with a pending edit and resize cursor regions were exercised. Physical dragging, compositor snap behavior, X11 and assistive software remain unverified.
+
+## Follow-up · Draft tab titles
+
+The owner requested live first-line titles until Save As. This small, low-risk UI change uses the same title in the tab and close prompt. Blank first lines keep their numbered fallback. Draft text stays out of the desktop window title. Storage and session formats are unchanged.
+
+The new test failed on the previous numbered title, then passed for editing, undo, Unicode, long and blank lines, reordered tabs, restoration and Save As. All 29 Qt Test results passed with GCC, Clang and at 150% scaling. Critical coverage thresholds passed. Inspected the Charcoal preview offscreen.
+
+## Follow-up · Save As suggestions and status bar
+
+The owner requested first-line filename suggestions and a flat status bar. These small UI changes leave storage and overwrite confirmation unchanged. Drafts suggest an editable text filename from up to 80 UTF-16 code units of the first line, independent of tab width. The dialog treats path separators as spaces. Named files retain their current path. Removed the top border across all five themes.
+
+Both new checks failed before implementation. All 30 Qt Test results passed with GCC, Clang and at 150% scaling. Critical coverage thresholds passed. Checked cancellation, an edited destination, Unicode, blank and long headings, path-like text, restoration of the named path in the picker and the top edge of every theme. Inspected the Forest preview. Tests used Qt's offscreen dialog. Desktop portals remain unverified.
+
+An additional offscreen run with the Breeze style passed the suggestion and appearance checks. The unrelated tab-position assertion in `streamlinedLayout` failed both on the unchanged baseline `2a74c15` and with these changes. Kept the assertion and recorded this for separate investigation.
+
+## Follow-up · Breeze tab position
+
+Reproduced on `ff866f2`. Breeze requested an empty default menu bar above the custom title strip. Shared menu padding gave that bar four pixels of height. The test also measured the empty bar. Requesting the same bar with Fusion reproduced the offset. Scoped padding to the visible command row and targeted that row in menu tests. The layout test checks the top edge before and after requesting the default bar, along with the existing tab, menu and editor order.
+
+All 30 results passed with Breeze on GCC and Clang, with the default style, and at 150% with Breeze and Fusion. Critical coverage thresholds passed. Inspected the Breeze preview. Layout, title controls, keyboard navigation and appearance passed in an isolated virtual KWin Wayland session with Breeze. The temporary session reported desktop portal and PipeWire warnings. These checks did not use the file portal.
+
+## Pre-release file and session review
+
+The owner approved two scoped corrections from independent review. Tests reproduced both issues with disposable files. A mix of CRLF and lone CR survived the encoding round trip, allowing Save As to replace a destination that the editor could not reopen reliably. Reject residual CR after normalization before creating the backup or writing the destination. A failed directory sync could leave an outdated active tab on disk. A pending session write now bypasses the unchanged-state shortcut until it succeeds. No storage format changed.
+
+The new tests failed before the fixes. Both builds passed 31 Qt Test results with all critical coverage floors met. The offscreen test checks the modal warning and skips its unsupported native sizing event. The actual dialog, file guards and UI also passed in an isolated virtual KWin session. The same host portal registration warning occurred during keyboard testing.
+
+## First public source candidate
+
+The owner chose the MIT license, a source-only v0.1.0 release on GitHub and a permanent default branch named `release` in the production role. The task PR targets `develop`. After approved squash integration, create `release` at the identical reviewed commit and apply an annotated tag only with release approval. Publication needs separate approval. There is no binary deployment or Flatpak publication in scope.
+
+The nine original commits were preserved locally. Their public equivalents use the GitHub no-reply identity and have identical file trees. The earlier commit references above use the public IDs. Independent re-review cleared both pre-release findings. The application version comes from `notepad.pro`.
