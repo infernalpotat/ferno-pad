@@ -14,8 +14,15 @@
                 "make -j$FLATPAK_BUILDER_N_JOBS",
                 "make install"
             ],
+            "run-tests": true,
+            "test-rule": "",
+            "test-commands": [
+                "mkdir -p test-build && cd test-build && qmake6 ../tests/checks.pro && make -j$FLATPAK_BUILDER_N_JOBS",
+                "bash tests/run-offscreen.sh test-build/checks"
+            ],
             "sources": [
                 {"type":"dir", "path":"../src", "dest":"src"},
+                {"type":"dir", "path":"../tests", "dest":"tests"},
                 {"type":"file", "path":"../main.cpp"},
                 {"type":"file", "path":"../common.pri"},
                 {"type":"file", "path":"../notepad.pro"},
