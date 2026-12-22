@@ -19,3 +19,7 @@ Use distribution Flatpak tools on a disposable Ubuntu runner. An official Flatpa
 ## Checkpoint
 
 See [ADR-002](ADR-002.md) for the tooling and permissions. The baseline lacked a workflow and manifest tests. Local reproduction of the manifest commands passed all 31 results. The offline upload fixture reproduced a checksum-only conflict that could cause a partial write. Independent review also identified mutable tags. The publisher now checks both assets before writing, checks the tag against the event commit and verifies both uploaded digests. The tag lookup was tested read-only against v0.1.0. Local workflow validation used actionlint 1.7.12 from a checksum-verified temporary installation. No live release was created for testing.
+
+### Hosted verification
+
+The first [PR build](https://github.com/infernalpotat/ferno-pad/actions/runs/50959573078) installed the KDE 6.11 SDK and runtime. The SDK could not find the native distribution command `qmake6`. The Flatpak recipe now uses `qmake` for the editor and tests, checking the major version before building. Local reproduction rejected Qt 5 as intended. The native build retains `qmake6`.
