@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Linux Notepad
+Name=FernoPad
 Comment=Edit plain text in automatically saved tabs
 Exec=linux-notepad %F
 Icon=local.notepad.Editor

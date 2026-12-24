@@ -1,4 +1,5 @@
 #include "window.h"
+#include "app_name.h"
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -165,8 +166,10 @@ bool Window::record(Page *omit) {
 }
 void Window::saveAs() {
     auto *page = current();
-    QFileDialog picker(this, QCoreApplication::translate("Window", "Save As"), {},
-                       QCoreApplication::translate("Window", "Text files (*.txt);;All files (*)"));
+    QFileDialog picker(
+        this, QCoreApplication::translate("Window", "Save As"), {},
+        QCoreApplication::translate(
+            "Window", "Text files (*.txt);;Markdown files (*.md *.markdown);;All files (*)"));
     picker.setAcceptMode(QFileDialog::AcceptSave);
     picker.setOption(QFileDialog::DontConfirmOverwrite);
     picker.selectFile(page->backup().isEmpty() ? suggestedFileName(page) : page->path());
@@ -322,8 +325,7 @@ void Window::closeEvent(QCloseEvent *event) {
         event->accept();
 }
 void Window::report(const QString &message) {
-    QMessageBox dialog(QMessageBox::Warning, QCoreApplication::translate("Window", "Notepad"),
-                       message, QMessageBox::Ok, this);
+    QMessageBox dialog(QMessageBox::Warning, editorName, message, QMessageBox::Ok, this);
     dialog.setTextFormat(Qt::PlainText);
     dialog.exec();
 }

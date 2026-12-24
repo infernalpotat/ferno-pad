@@ -62,6 +62,7 @@ class Page : public QPlainTextEdit {
                 const QString &backup);
     QFont baseFont;
     int zoom = 100;
+    bool markdown = false;
     void applyFont();
   signals:
     void saveStateChanged();

@@ -1,4 +1,4 @@
-# Linux Notepad architecture
+# FernoPad architecture
 
 [ADR-001](ADR-001.md) records the approved design. [PLAN-001](PLAN-001.md) holds the roadmap, risk decisions, verification and debt status. The [README](../README.md) combines development, user guidance and recovery so setup and file locations have one source.
 
@@ -12,6 +12,7 @@ flowchart TD
     Window --> Strip[TitleStrip]
     Window --> Search[SearchBar]
     Window --> Page[Page and Writer]
+    Window --> Markdown[MarkdownPreview]
     Window --> Session[Session]
     Session --> Storage[File operations]
     Page --> Storage
@@ -23,6 +24,7 @@ flowchart TD
 - **Window** owns the tabs, actions, appearance, status and print settings. Qt parents own visual controls. Search uses the active page and groups Replace All in one undo block.
 - **TitleStrip** hosts the tab bar, new-tab action and window buttons. The editor uses Qt's system move and resize requests so the Linux compositor performs these gestures. The tab bar and page stack share indices. Window updates the stack on tab moves before recording session order. The View menu contains the appearance controls.
 - **Page** owns a document buffer, format, font, zoom, undo stack and last confirmed file version. A version combines bytes with device, inode, mode and group. A draft is an unnamed document backed by a private file. A pre-edit copy is the previous content of a named destination.
+- **MarkdownPreview** is a shared read-only view. Each Page holds its mode in memory. Window renders the active source on entry to Markdown or return to a preview tab, and clears the preview on entry to Text. Commands that edit text are disabled during preview. Source searches return to Text. Only Page supplies save snapshots. See [ADR-003](ADR-003.md) and [PLAN-003](PLAN-003.md).
 - **Writer** owns one worker thread. Only immutable snapshots travel to the worker. The page holds its outstanding result. While the worker is busy a dirty flag represents the newest edit in the live buffer. An explicit save or normal shutdown drains outstanding work. File loading, explicit Save As and metadata updates are synchronous. This design targets ordinary local notes and keeps full documents in memory.
 - **Session** owns the lock and versioned JSON files. Storage roots are provided at construction. A second launch reports the lock. A missing draft reference can be recovered by enumerating private draft files. Never treat a missing named document as permission to recreate it.
 

@@ -1,4 +1,5 @@
 #include "storage.h"
+#include "app_name.h"
 #include <QDir>
 #include <QTemporaryFile>
 #include <fcntl.h>
@@ -63,8 +64,10 @@ Version store(const QString &path, const std::optional<Version> &expected,
         failed();
     const auto verifyTarget = [&] {
         if (expected && readFile(path) != *expected)
-            throw Problem{QObject::tr(
-                "This file changed outside Notepad. Use Save As to keep your edits separately.")};
+            throw Problem{
+                QObject::tr(
+                    "This file changed outside %1. Use Save As to keep your edits separately.")
+                    .arg(editorName)};
     };
     if (expected && bytes == expected->bytes) {
         verifyTarget();
