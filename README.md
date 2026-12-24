@@ -4,7 +4,7 @@ A local, tabbed plain-text editor for Linux with an optional Markdown preview. D
 
 ## Development and verification
 
-Use a Linux system with a C++20 compiler, Make, Qt 6.8+ development files for Core, GUI, Widgets, Print Support and Test, and qmake6. The preview and its tests use the Markdown reader in Qt GUI. Run `./verify.sh` from the checkout for the Standard checks. These also use Bash, Python 3, jq for the offline release checks and clang-format. Run `./verify.sh full` with Clang and LLVM for coverage. Inspect results under `build/`. No credentials or system installation needed on the development machine. The build depends on distribution libraries and has no downloaded modules or package lock.
+Use a Linux system with a C++20 compiler, Linux headers with `STATX_MNT_ID`, Make, Qt 6.8+ development files for Core, GUI, Widgets, Print Support and Test, and qmake6. The preview and its tests use the Markdown reader in Qt GUI. Run `./verify.sh` from the checkout for the Standard checks. These also use Bash, Python 3, jq for the offline release checks and clang-format. Run `./verify.sh full` with Clang and LLVM for coverage. Inspect results under `build/`. No credentials or system installation needed on the development machine. The build depends on distribution libraries and has no downloaded modules or package lock.
 
 See [the implementation plan](docs/PLAN-001.md) for scope and test evidence and [the design](docs/ADR-001.md) for dependency and packaging decisions.
 
@@ -30,7 +30,15 @@ Type a heading like `# Field notes` and a line with `**bold text**`. Click the *
 
 ## File safety and recovery
 
-Edit ordinary local files in trusted directories. Support covers UTF-8, optionally with a byte order mark, and marked UTF-16, with consistent LF, CRLF or CR endings. Mixed endings, binary content, links and protected metadata may require a separate copy. Autosave checks for conflicting changes. If a save fails, keep the tab open and use Save As to a different path. A simultaneous write in another program can still race the final check. Forced termination can lose the last pending edit.
+Edit ordinary local files in trusted directories. Support covers UTF-8, optionally with a byte order mark, and marked UTF-16, with consistent LF, CRLF or CR endings. Mixed endings, binary content, links and protected metadata may require a separate copy. Autosave checks for conflicting changes. A simultaneous write in another program can still race the final check. Forced termination can lose the last pending edit.
+
+If you see **Not saved**, close the affected tab or quit to see recovery options. The same options apply to plain text and Markdown.
+
+- **Keep as Draft** saves the current text in a new private file without writing to the original again. When closing a tab, this keeps it open as a draft. When quitting, the draft reopens next time. Use **Save As** to give it a filename.
+- **Retry** tries the same path. **Save As** lets you choose another file. If either fails, the tab stays open. **Cancel** or Escape returns to editing.
+- **Discard Unsaved Edits** requires a second confirmation for that tab. It leaves previously saved files alone. This cannot undo edits that autosave already wrote. An older private draft may also reopen.
+
+If only the tab list fails to save, **Quit without saving tab list** lets you exit after resolving all edits. You may need to reopen named files manually. FernoPad looks for private drafts on startup. If draft storage also fails, copy your text to a different editor and verify the copy before discarding anything.
 
 **File → Open pre-edit copy** opens a separate draft of the named file before this session's first edit. Use it before closing the tab. Another session's first edit can replace this copy. Local data is unencrypted. Look under the following XDG roots, each in a `linux-notepad` subdirectory.
 

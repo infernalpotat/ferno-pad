@@ -40,7 +40,8 @@ stateDiagram-v2
     Writing --> Blocked : error or conflict
     Pending --> Blocked : error or conflict
     Blocked --> Writing : explicit retry
-    Blocked --> Saved : save to another file
+    Blocked --> Saved : save to another file or new private draft
+    Blocked --> [*] : confirmed discard and successful close
     Saved --> [*] : close
 ```
 
@@ -53,6 +54,12 @@ Use `./verify.sh full` from the repository root. It stages the binary, desktop f
 For UI previews run `NOTEPAD_TEST_PREVIEWS=1 ./verify.sh`. Each theme renders a synthetic note under `build/`. The narrow preview checks tab overflow. For scaling run `QT_SCALE_FACTOR=1.5 ./verify.sh`. The check script exits nonzero on errors. Keep test outputs local.
 
 The editor shows affected paths and actionable errors in the current session only. To avoid retaining user filenames and text in additional files, it has no persistent application log or telemetry. Development evidence comes from isolated test output and debugger runs on synthetic data. For a report include the build revision, Qt version, desktop, operation and a synthetic reproduction. Keep documents, actual paths, session files and dumps private. See the README for recovery.
+
+## Close and recovery
+
+Tab and window close drain each affected page before deciding whether to prompt. Recovery uses the same exclusive creation, encoding and verification as Save As at a fresh private path. Neither the previous file nor its backup is retired by this conversion. A previously saved draft can therefore reappear through orphan discovery. A failed recovery write leaves the text available. A successful one rebinds the page to the private draft.
+
+Confirming discard during quit leaves that page in memory until the whole window closes. Cancelling any later decision preserves it. Only after every page has been resolved can the owner explicitly quit without recording the tab list. A failed session update never suppresses a later retry. An individual tab still requires a successful session update before removal.
 
 ## Flatpak file replacement
 

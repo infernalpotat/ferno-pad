@@ -21,3 +21,18 @@ The replacement check now requires an exact, single virtual attribute and checks
 Added failure tests for attribute queries, spoofed names, an unavailable mount ID and an unknown mount. Full passed all 36 results on GCC and Clang with 97.58% line and 93.51% branch coverage for storage. The optional integration check runs with a live document portal and synthetic data only.
 
 The independent storage review found no blocker. A third disposable export with a real user attribute was rejected through the portal. The integration test verified the original bytes and attribute and revoked the three exports.
+
+## Exit review and scope clarification
+
+Independent review identified a second exit veto when the session file alone stays unwritable. The owner approved a separate “Quit without saving tab list” choice only after every tab has been saved or individually confirmed for discard. Cancel stays the default. The warning explains that some tabs may need reopening. Keep the existing session and orphan draft discovery. No forced close on failed draft creation, no deletion of existing data, no change to the session format.
+
+## Exit repair and verification
+
+Storage commit `01a2d7d` passed independent review. The conflict regression then reproduced the missing prompt before changing Window. The repair drains outstanding writes, selects the failing tab and offers recovery. Keeping a tab creates a fresh private draft with the original format and the newest text. The session keeps the draft on normal quit. A failed write leaves the text available. The previous file, saved drafts and recovery copies are preserved. Discard requires a second confirmation. Cancelling a later prompt leaves earlier discard candidates in memory.
+
+The first full-disk test scheduled its error handler before the warning appeared. The corrected nested dialog test passed. A separate failing test confirmed the persistent session veto before the approved tab list choice was added. Independent re-review found no remaining significant issue. The suite also covers cancelling a session warning after confirmed discard, retrying that exit, active modal protection, Escape, the title bar X, File → Quit, tab close, Save As and cancellation, concurrent pending edits in other tabs, restart, Unicode with a byte order mark and CRLF, and failures during draft storage.
+
+- Standard and Full passed all 45 results on both GCC and Clang, with no warnings. The recovery dialog and close handlers in window_recovery.cpp reached 100% lines and branches. Storage reached 97.58% and 93.51%, session 100% and 91.89%, page 98.53% and 90.91%, and format 100% for both.
+- All 45 passed offscreen with Breeze at 150% scale. The separate virtual KWin Wayland run passed nine results including setup and teardown. That isolated desktop logged the same portal registration warning as previous KWin runs. Its portal was separate from the successful tests against the running host portal.
+- The rebuilt window and storage saved consecutive edits through disposable exports, used Save As to both a new and an existing file, saved another edit and closed. Host bytes matched for both files in each run. Temporary exports were revoked.
+- Local repair only. No package, release or installation changes. The Flatpak Builder and KDE SDK were unavailable. A rebuilt Flatpak, interactive portal picker and actual task manager remain unverified. The task manager's normal window close request shares the tested Qt close handler. The underlying external-write race and unencrypted private storage remain as documented. No new application permissions, data migration or debt decision.

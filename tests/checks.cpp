@@ -1,4 +1,5 @@
 #include "markdown_checks.h"
+#include "recovery_checks.h"
 #include "search.h"
 #include "session.h"
 #include "storage.h"
@@ -751,7 +752,80 @@ class Checks : public QObject {
         QCOMPARE(readFile(second->path()).bytes, "AnotherAnother");
         QVERIFY(w.close());
     }
+    void recoveryRestart() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::restart();
+    }
+    void recoverySession() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::sessionFailure();
+    }
+    void recoveryRoutes() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::quitRoutes();
+    }
+    void recoveryDiscardSession() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::discardWithSessionFailure();
+    }
+    void recoveryTab() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::tabClose();
+    }
+    void recoveryDiscard() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::discard();
+    }
+    void recoverySaveAs() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::saveCopy();
+    }
+    void recoveryRetry() {
+        OffscreenDialogs sizing;
+        QTemporaryDir root;
+        Window w({root.filePath("data"), root.filePath("state"), root.filePath("config")});
+        auto *page = w.current();
+        failWorkerSync = true;
+        page->setPlainText("retry");
+        const bool saved = page->flush();
+        failWorkerSync = false;
+        QVERIFY(!saved);
+        RecoveryChecks::choose(w, "retrySave");
+        QVERIFY(w.close());
+        QVERIFY(!page->pending());
+        QCOMPARE(readFile(page->path()).bytes, "retry");
+    }
+    void recoveryFullDisk() {
+        OffscreenDialogs sizing;
+        QTemporaryDir root;
+        Window w({root.filePath("data"), root.filePath("state"), root.filePath("config")});
+        auto *page = w.current();
+        const auto path = page->path();
+        store(path, readFile(path), "external");
+        page->setPlainText("local");
+        QVERIFY(!page->flush());
+        QScopedValueRollback<Fault> injection(fault, Write);
+        bool warned = false;
+        QTimer::singleShot(0, &w, [&] {
+            QTimer::singleShot(0, &w, [&] {
+                auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                QVERIFY(box);
+                warned = box->text().contains("Could not keep a draft");
+                box->accept();
+            });
+            auto *button = QApplication::activeModalWidget()->findChild<QPushButton *>("keepDraft");
+            QVERIFY(button);
+            button->click();
+        });
+        QVERIFY(!w.close());
+        QVERIFY(warned);
+        QCOMPARE(page->path(), path);
+        QCOMPARE(page->content(), "local");
+        QVERIFY(page->pending());
+        QCOMPARE(readFile(path).bytes, "external");
+    }
     void conflictOnQuit() {
+        OffscreenDialogs sizing;
         QTemporaryDir root;
         Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
         Window w(paths);
@@ -760,7 +834,15 @@ class Checks : public QObject {
         w.openFile(file);
         store(file, initial, "external");
         w.current()->insertPlainText("local ");
+        bool prompted = false;
+        QTimer::singleShot(0, &w, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            prompted = dialog->objectName() == "saveFailure";
+            QTest::keyClick(dialog, Qt::Key_Escape);
+        });
         QVERIFY(!w.close());
+        QVERIFY(prompted);
         QVERIFY(!w.current()->error().isEmpty());
         QCOMPARE(readFile(file).bytes, "external");
         auto rescue = root.filePath("rescue");
