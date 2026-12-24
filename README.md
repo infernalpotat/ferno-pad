@@ -1,10 +1,10 @@
 # Linux Notepad
 
-A local, tabbed plain-text editor for Linux. Direct autosave changes the file you opened. Use disposable examples while evaluating the project.
+A local, tabbed plain-text editor for Linux with an optional Markdown preview. Direct autosave changes the file you opened. Use disposable examples while evaluating the project.
 
 ## Development and verification
 
-Use a Linux system with a C++20 compiler, Make, Qt 6.8+ development files for Core, GUI, Widgets, Print Support and Test, and qmake6. Run `./verify.sh` from the checkout for the Standard checks. These also use Bash, Python 3, jq for the offline release checks and clang-format. Run `./verify.sh full` with Clang and LLVM for coverage. Inspect results under `build/`. No credentials or system installation needed on the development machine. The build depends on distribution libraries and has no downloaded modules or package lock.
+Use a Linux system with a C++20 compiler, Make, Qt 6.8+ development files for Core, GUI, Widgets, Print Support and Test, and qmake6. The preview and its tests use the Markdown reader in Qt GUI. Run `./verify.sh` from the checkout for the Standard checks. These also use Bash, Python 3, jq for the offline release checks and clang-format. Run `./verify.sh full` with Clang and LLVM for coverage. Inspect results under `build/`. No credentials or system installation needed on the development machine. The build depends on distribution libraries and has no downloaded modules or package lock.
 
 See [the implementation plan](docs/PLAN-001.md) for scope and test evidence and [the design](docs/ADR-001.md) for dependency and packaging decisions.
 
@@ -18,6 +18,15 @@ Draft tabs show the first line as you type. **Save As** suggests that line as an
 - **Ctrl+S** saves, **Ctrl+Shift+S** chooses a different destination, **Ctrl+Alt+S** flushes all tabs. An unnamed tab stays private until assigned a path.
 - **Ctrl+F** finds, **F3** and **Shift+F3** step through matches, **Ctrl+H** replaces and **Ctrl+G** goes to a line. Undo reverses an entire Replace All.
 - **View** controls the document font, zoom and word wrap. Formatting choices leave file bytes alone. **Ctrl+P** opens the print dialog.
+
+## Markdown preview
+
+Type a heading like `# Field notes` and a line with `**bold text**`. Click the **M↓** icon at the right of the menu row to see the formatted note. Click the **lines** icon to edit again. **Ctrl+Shift+M** switches either way. Each tab keeps its own view until you restart, when all tabs open in Text.
+
+- Preview works with drafts and any supported plain-text file. For a Markdown file, enter a name ending in `.md` or `.markdown` in Save As. Switching views leaves the file untouched. Autosave and Save As always write the original text, including Markdown punctuation.
+- Preview is read-only. Copy gives you plain text from the visible selection. Print uses the visible view. Find, Replace and Go to Line return to the source. Zoom and document font apply to both views.
+- Qt renders headings, emphasis, lists, quotes, code blocks and tables. Formatting can differ from GitHub. HTML rendering, opening links and loading images are disabled. Image descriptions appear as text when available.
+- Large or complex notes may take time to render. Above 262,144 UTF-16 code units, the note stays in Text. Most characters use one unit and some, such as emoji, use two. Text editing is also available on Qt builds without Markdown support.
 
 ## File safety and recovery
 

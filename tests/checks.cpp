@@ -1,3 +1,4 @@
+#include "markdown_checks.h"
 #include "search.h"
 #include "session.h"
 #include "storage.h"
@@ -105,6 +106,22 @@ ssize_t __wrap_write(int fd, const void *buf, size_t size) {
 class Checks : public QObject {
     Q_OBJECT
   private slots:
+    void markdownSwitch() {
+        MarkdownChecks::switchViews();
+    }
+    void markdownTabs() {
+        MarkdownChecks::tabsAndFiles();
+    }
+    void markdownRestore() {
+        MarkdownChecks::restoreSource();
+    }
+    void markdownResources() {
+        MarkdownChecks::inertContent();
+    }
+    void markdownLimits() {
+        OffscreenDialogs sizing;
+        MarkdownChecks::limits();
+    }
     void draftTabTitles() {
         QTemporaryDir dir;
         Locations paths{dir.filePath("data"), dir.filePath("state"), dir.filePath("config")};

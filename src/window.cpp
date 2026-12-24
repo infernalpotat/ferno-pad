@@ -165,8 +165,10 @@ bool Window::record(Page *omit) {
 }
 void Window::saveAs() {
     auto *page = current();
-    QFileDialog picker(this, QCoreApplication::translate("Window", "Save As"), {},
-                       QCoreApplication::translate("Window", "Text files (*.txt);;All files (*)"));
+    QFileDialog picker(
+        this, QCoreApplication::translate("Window", "Save As"), {},
+        QCoreApplication::translate(
+            "Window", "Text files (*.txt);;Markdown files (*.md *.markdown);;All files (*)"));
     picker.setAcceptMode(QFileDialog::AcceptSave);
     picker.setOption(QFileDialog::DontConfirmOverwrite);
     picker.selectFile(page->backup().isEmpty() ? suggestedFileName(page) : page->path());

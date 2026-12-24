@@ -1,5 +1,6 @@
 #include "title_strip.h"
 #include "window.h"
+#include <QButtonGroup>
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QShortcut>
@@ -27,10 +28,12 @@ Window::Window(Locations locations) : session(std::move(locations)), history(ses
     plus->setAccessibleName(QCoreApplication::translate("Window", "New tab"));
     auto *strip = new TitleStrip(panel, tabs, plus);
     layout->addWidget(strip);
-    layout->addWidget(commands);
+    layout->addWidget(commandRow());
     layout->addWidget(warning);
     layout->addWidget(search);
     layout->addWidget(pages, 1);
+    layout->addWidget(preview, 1);
+    preview->hide();
     connect(plus, &QToolButton::clicked, this, &Window::newTab);
     auto labelFont = font();
     if (labelFont.pointSizeF() > 0) {
@@ -66,8 +69,7 @@ void Window::setupTabs() {
         pages->setCurrentIndex(index);
         search->attach(current());
         if (current())
-            current()->setFocus();
-        refresh();
+            showMode(current()->markdown);
     });
     auto cycle = [this](int step) {
         const int n = tabs->count();
@@ -134,6 +136,7 @@ void Window::refresh() {
         : page->pending()          ? QCoreApplication::translate("Window", "Saving…")
         : page->backup().isEmpty() ? QCoreApplication::translate("Window", "Draft saved")
                                    : QCoreApplication::translate("Window", "Saved");
+    position->setVisible(!page->markdown);
     position->setText(
         QCoreApplication::translate("Window", "Ln %1, Col %2")
             .arg(cursor.blockNumber() + 1)
@@ -143,4 +146,70 @@ void Window::refresh() {
     status->setText(state);
     zoom->setText(QCoreApplication::translate("Window", "%1%").arg(page->zoom));
     details->setText(page->encoding());
+}
+
+QWidget *Window::commandRow() {
+    auto *row = new QWidget;
+    auto *layout = new QHBoxLayout(row);
+    layout->setContentsMargins(0, 0, 10, 0);
+    layout->setSpacing(2);
+    layout->addWidget(commands, 1);
+    auto *group = new QButtonGroup(row);
+    textMode->setObjectName("textMode");
+    textMode->setAccessibleName(QCoreApplication::translate("Window", "Text"));
+    textMode->setToolTip(QCoreApplication::translate("Window", "Edit plain text (Ctrl+Shift+M)"));
+    markdownMode->setObjectName("markdownMode");
+    markdownMode->setAccessibleName(QCoreApplication::translate("Window", "Markdown preview"));
+    markdownMode->setToolTip(
+        QCoreApplication::translate("Window", "Preview Markdown (Ctrl+Shift+M)"));
+    for (auto *button : {textMode, markdownMode}) {
+        button->setProperty("mode", true);
+        button->setToolButtonStyle(Qt::ToolButtonIconOnly);
+        button->setIconSize(QSize(24, 20));
+        button->setCheckable(true);
+        button->setFocusPolicy(Qt::StrongFocus);
+        group->addButton(button);
+        layout->addWidget(button);
+    }
+    connect(group, &QButtonGroup::buttonClicked, this, [this](QAbstractButton *button) {
+        const bool markdown = button == markdownMode;
+        if (markdown != current()->markdown)
+            showMode(markdown);
+        else if (markdown)
+            preview->setFocus();
+        else
+            current()->setFocus();
+    });
+    new QShortcut(QKeySequence("Ctrl+Shift+M"), this, [this] { showMode(!current()->markdown); });
+    return row;
+}
+
+void Window::editSource() {
+    if (current()->markdown)
+        showMode(false);
+}
+
+void Window::showMode(bool markdown) {
+    auto *page = current();
+    if (markdown) {
+        const auto reason = preview->render(*page->document(), page->font());
+        if (!reason.isEmpty()) {
+            report(reason);
+            markdown = false;
+        }
+    }
+    page->markdown = markdown;
+    (markdown ? markdownMode : textMode)->setChecked(true);
+    editing->setEnabled(!markdown);
+    if (markdown)
+        search->hide();
+    pages->setVisible(!markdown);
+    preview->setVisible(markdown);
+    if (markdown)
+        preview->setFocus();
+    else {
+        preview->clear();
+        page->setFocus();
+    }
+    refresh();
 }
