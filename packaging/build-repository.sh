@@ -41,6 +41,8 @@ python3 -IB - "$id" "$(basename "$bundle")" <<'PYTHON'
 from sys import argv
 from xml.etree import ElementTree
 component = ElementTree.parse("catalog.xml").find(f"./component[id='{argv[1]}']")
+if component.findtext("name") != "FernoPad":
+    raise SystemExit("Unexpected catalog name")
 version = component.find("releases/release").attrib["version"]
 if argv[2] != f"ferno-pad-{version}-x86_64.flatpak":
     raise SystemExit("Catalog version differs from bundle")

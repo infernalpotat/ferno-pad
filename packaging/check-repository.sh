@@ -14,6 +14,9 @@ flatpak remote-add --user --from fernopad "$home/test.flatpakrepo"
 flatpak remote-ls --user --app --columns=application fernopad | grep -Fx local.notepad.Editor
 flatpak install --user --noninteractive --no-deps fernopad local.notepad.Editor
 flatpak update --user --appstream fernopad
-flatpak search --columns=application FernoPad | grep -Fx local.notepad.Editor
+# Flatpak 1.14 passes the search term directly to AppStream's lowercase token index.
+results=$(flatpak search --columns=application fernopad)
+printf '%s\n' "$results"
+grep -Fxq local.notepad.Editor <<<"$results"
 commit=$(ostree --repo=site/repo rev-parse app/local.notepad.Editor/x86_64/master)
 test "$(flatpak info --user --show-commit local.notepad.Editor)" = "$commit"
