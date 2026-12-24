@@ -54,7 +54,12 @@ If the app reports incompatible state, stop it and preserve all three directorie
 
 Tabs share the title bar with the window controls. Click **+** beside the tabs to create a draft. Drag the empty area to move the window or double-click it to maximize or restore. Drag an edge or corner to resize. The window manager handles movement and resizing.
 
-Open **View → Theme** for Light, Charcoal, Midnight, Forest or Paper. Charcoal is the closest match to the dark reference layout. Font choices are saved by file path and follow a draft through Save As.
+Choose **View → Theme** to change the editor and Markdown preview together. FernoPad starts in Light and remembers your last choice across restarts.
+
+- **Light backgrounds** include Light, Paper, Lavender, Sea Glass, Rose, Sky and Sage.
+- **Dark backgrounds** include Charcoal, Midnight, Forest, Plum, Espresso, Ember, Deep Ocean and OLED Black. OLED Black uses a pure black writing area.
+
+Font choices are saved by file path and follow a draft through Save As.
 
 For a native build without the test tools, start in the checkout and run the following commands.
 
@@ -72,11 +77,11 @@ For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build
 
 The [Flatpak workflow](.github/workflows/flatpak.yml) builds on pull requests targeting `develop` and when a GitHub release or prerelease is published. It runs the Qt tests inside the KDE SDK, installs the x86-64 bundle and checks that the editor creates its first draft. The workflow stores the bundle and checksum in the Actions run for seven days. PRs have no release upload step.
 
-For a release, set `VERSION` in [notepad.pro](notepad.pro) before tagging. Use the matching tag, for example `v0.2.1` for `0.2.1`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
+For a release, set `VERSION` in [notepad.pro](notepad.pro) before tagging. Use the matching tag, for example `v0.3.0` for `0.3.0`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
 
 ```sh
-sha256sum --check ferno-pad-0.2.1-x86_64.flatpak.sha256
-flatpak install --user ./ferno-pad-0.2.1-x86_64.flatpak
+sha256sum --check ferno-pad-0.3.0-x86_64.flatpak.sha256
+flatpak install --user ./ferno-pad-0.3.0-x86_64.flatpak
 flatpak run local.notepad.Editor
 ```
 
