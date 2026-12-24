@@ -1,3 +1,4 @@
+#include "markdown_checks.h"
 #include "search.h"
 #include "session.h"
 #include "storage.h"
@@ -105,6 +106,22 @@ ssize_t __wrap_write(int fd, const void *buf, size_t size) {
 class Checks : public QObject {
     Q_OBJECT
   private slots:
+    void markdownSwitch() {
+        MarkdownChecks::switchViews();
+    }
+    void markdownTabs() {
+        MarkdownChecks::tabsAndFiles();
+    }
+    void markdownRestore() {
+        MarkdownChecks::restoreSource();
+    }
+    void markdownResources() {
+        MarkdownChecks::inertContent();
+    }
+    void markdownLimits() {
+        OffscreenDialogs sizing;
+        MarkdownChecks::limits();
+    }
     void draftTabTitles() {
         QTemporaryDir dir;
         Locations paths{dir.filePath("data"), dir.filePath("state"), dir.filePath("config")};
@@ -116,6 +133,7 @@ class Checks : public QObject {
             QVERIFY(!fallback.isEmpty());
             draft->insertPlainText("Café & tea\nShopping list");
             QCOMPARE(tabs->tabText(0), "Café && tea"); // Qt escapes literal ampersands.
+            QCOMPARE(w.windowTitle(), fallback + " — FernoPad");
             draft->insertPlainText(" for Friday");
             QCOMPARE(tabs->tabText(0), "Café && tea");
             draft->moveCursor(QTextCursor::Start);
@@ -143,6 +161,7 @@ class Checks : public QObject {
         auto *tabs = restored.findChild<QTabBar *>();
         QCOMPARE(tabs->tabText(1), "Weekend plans");
         QVERIFY(restored.saveTo(dir.filePath("plans.txt"), {}));
+        QCOMPARE(restored.windowTitle(), "plans.txt — FernoPad");
         QCOMPARE(tabs->tabText(1), "plans.txt");
         restored.current()->setPlainText("New heading");
         QCOMPARE(tabs->tabText(1), "plans.txt");

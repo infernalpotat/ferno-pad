@@ -1,12 +1,15 @@
 #pragma once
+#include "markdown.h"
 #include "page.h"
 #include "search.h"
 #include "session.h"
+#include <QActionGroup>
 #include <QMainWindow>
 #include <QMenuBar>
 #include <QPrinter>
 #include <QStackedWidget>
 #include <QTabBar>
+#include <QToolButton>
 
 class Window : public QMainWindow {
     Q_OBJECT
@@ -14,6 +17,10 @@ class Window : public QMainWindow {
     Writer writer;
     QTabBar *tabs = new QTabBar;
     QStackedWidget *pages = new QStackedWidget;
+    MarkdownPreview *preview = new MarkdownPreview;
+    QToolButton *textMode = new QToolButton;
+    QToolButton *markdownMode = new QToolButton;
+    QActionGroup *editing = new QActionGroup(this);
     QMenuBar *commands = new QMenuBar;
     QLabel *position = new QLabel;
     QLabel *characters = new QLabel;
@@ -30,6 +37,9 @@ class Window : public QMainWindow {
     QStringList history;
     void menus();
     void setupTabs();
+    QWidget *commandRow();
+    void showMode(bool markdown);
+    void editSource();
     void setupStatus();
     void themeMenu(QMenu *view);
     void applyTheme();

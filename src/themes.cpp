@@ -18,6 +18,32 @@ const Theme themes[] = {{"Light", "#ffffff", "#f3f4f6", "#202124", "#4d5562", "#
                          "#237152", "#091713"},
                         {"Paper", "#fffaf0", "#f4ecdc", "#352d24", "#68543d", "#ebe0cd", "#daceb7",
                          "#92532b", "#e8ddc8"}};
+QIcon modeIcon(const QColor &ink, bool markdown) {
+    QIcon icon;
+    for (auto state : {QIcon::Off, QIcon::On}) {
+        QPixmap pixmap(72, 60);
+        pixmap.setDevicePixelRatio(3);
+        pixmap.fill(Qt::transparent);
+        QPainter painter(&pixmap);
+        painter.setRenderHint(QPainter::Antialiasing);
+        const QColor color = state == QIcon::On ? QColor(Qt::white) : ink;
+        painter.setPen(QPen(color, 1.7, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+        if (markdown) {
+            painter.drawRoundedRect(QRectF(1.5, 3, 21, 14), 2, 2);
+            painter.drawPolyline(QPolygonF{{5, 13}, {5, 7}, {8, 11}, {11, 7}, {11, 13}});
+            painter.drawLine(16, 7, 16, 13);
+            painter.drawPolyline(QPolygonF{{13.5, 10.5}, {16, 13}, {18.5, 10.5}});
+        } else {
+            for (int y : {4, 8, 12, 16})
+                painter.drawLine(4, y, y == 16 ? 14 : 20, y);
+        }
+        painter.end();
+        icon.addPixmap(pixmap, QIcon::Normal, state);
+        icon.addPixmap(pixmap, QIcon::Active, state);
+    }
+    return icon;
+}
+
 QIcon swatch(const Theme &theme) {
     QPixmap pixmap(32, 32);
     pixmap.setDevicePixelRatio(2);
@@ -55,6 +81,8 @@ void Window::applyTheme() {
             chosen = &theme;
     const auto &t = *chosen;
     findChild<QAction *>("theme-" + t.name)->setChecked(true);
+    textMode->setIcon(modeIcon(QColor(t.ink), false));
+    markdownMode->setIcon(modeIcon(QColor(t.ink), true));
     QPalette colors = palette();
     for (auto role :
          {QPalette::WindowText, QPalette::Text, QPalette::ButtonText, QPalette::ToolTipText})
@@ -92,7 +120,11 @@ QToolButton:hover {background:%5;color:%3;}
 QToolButton#closeWindow:hover {background:#c42b35;}
 QToolButton:focus,QPushButton:focus,QLineEdit:focus {border:1px solid %7;}
 QTabBar QToolButton#ScrollLeft,QTabBar QToolButton#ScrollRight {background:%8;}
-QPlainTextEdit {background:%2;color:%3;selection-background-color:%7;selection-color:white;}
+QToolButton[mode="true"] {padding:3px 6px;color:%4;border-radius:5px;}
+QToolButton[mode="true"]:hover {background:%5;color:%3;}
+QToolButton[mode="true"]:checked {background:%7;color:white;font-weight:600;}
+QToolButton[mode="true"]:focus {border:1px solid %3;}
+QPlainTextEdit,QTextEdit {background:%2;color:%3;selection-background-color:%7;selection-color:white;}
 QLineEdit {padding:6px 9px;background:%2;color:%3;border:1px solid %6;border-radius:7px;}
 QStatusBar {border:none;min-height:30px;}
 QStatusBar::item {border:0;}

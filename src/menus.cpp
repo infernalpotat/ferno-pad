@@ -21,7 +21,9 @@ void Window::menus() {
         QCoreApplication::translate("Window", "Open…"), QKeySequence::Open, this, [this] {
             auto names = QFileDialog::getOpenFileNames(
                 this, QCoreApplication::translate("Window", "Open documents"), {},
-                QCoreApplication::translate("Window", "All files (*);;Text files (*.txt)"));
+                QCoreApplication::translate(
+                    "Window",
+                    "All files (*);;Text files (*.txt);;Markdown files (*.md *.markdown)"));
             for (const auto &name : names)
                 openFile(name);
         });
@@ -61,8 +63,10 @@ void Window::menus() {
                     &QWidget::close);
 
     auto *edit = commands->addMenu(QCoreApplication::translate("Window", "&Edit"));
+    editing->setExclusive(false);
     auto action = [this, edit](QString label, QKeySequence key, auto method) {
-        return edit->addAction(label, key, this, [this, method] { (current()->*method)(); });
+        return editing->addAction(
+            edit->addAction(label, key, this, [this, method] { (current()->*method)(); }));
     };
     action(QCoreApplication::translate("Window", "Undo"), QKeySequence::Undo,
            &QPlainTextEdit::undo);
@@ -70,25 +74,40 @@ void Window::menus() {
         ->setShortcuts({QKeySequence("Ctrl+Y"), QKeySequence("Ctrl+Shift+Z")});
     edit->addSeparator();
     action(QCoreApplication::translate("Window", "Cut"), QKeySequence::Cut, &QPlainTextEdit::cut);
-    action(QCoreApplication::translate("Window", "Copy"), QKeySequence::Copy,
-           &QPlainTextEdit::copy);
+    edit->addAction(QCoreApplication::translate("Window", "Copy"), QKeySequence::Copy, this,
+                    [this] { current()->markdown ? preview->copy() : current()->copy(); });
     action(QCoreApplication::translate("Window", "Paste"), QKeySequence::Paste,
            &QPlainTextEdit::paste);
-    edit->addAction(QCoreApplication::translate("Window", "Delete"), QKeySequence::Delete, this,
-                    [this] { current()->textCursor().deleteChar(); });
-    action(QCoreApplication::translate("Window", "Select all"), QKeySequence::SelectAll,
-           &QPlainTextEdit::selectAll);
+    editing->addAction(edit->addAction(QCoreApplication::translate("Window", "Delete"),
+                                       QKeySequence::Delete, this,
+                                       [this] { current()->textCursor().deleteChar(); }));
+    edit->addAction(
+        QCoreApplication::translate("Window", "Select all"), QKeySequence::SelectAll, this,
+        [this] { current()->markdown ? preview->selectAll() : current()->selectAll(); });
     edit->addSeparator();
     edit->addAction(QCoreApplication::translate("Window", "Find…"), QKeySequence::Find, this,
-                    [this] { search->reveal(false); });
+                    [this] {
+                        editSource();
+                        search->reveal(false);
+                    });
     edit->addAction(QCoreApplication::translate("Window", "Find next"), QKeySequence("F3"), this,
-                    [this] { search->find(false); });
+                    [this] {
+                        editSource();
+                        search->find(false);
+                    });
     edit->addAction(QCoreApplication::translate("Window", "Find previous"),
-                    QKeySequence("Shift+F3"), this, [this] { search->find(true); });
+                    QKeySequence("Shift+F3"), this, [this] {
+                        editSource();
+                        search->find(true);
+                    });
     edit->addAction(QCoreApplication::translate("Window", "Replace…"), QKeySequence("Ctrl+H"), this,
-                    [this] { search->reveal(true); });
+                    [this] {
+                        editSource();
+                        search->reveal(true);
+                    });
     edit->addAction(
         QCoreApplication::translate("Window", "Go to line…"), QKeySequence("Ctrl+G"), this, [this] {
+            editSource();
             auto *page = current();
             bool accepted = false;
             const int line = QInputDialog::getInt(
@@ -98,11 +117,11 @@ void Window::menus() {
             if (accepted)
                 page->setTextCursor(QTextCursor(page->document()->findBlockByNumber(line - 1)));
         });
-    edit->addAction(QCoreApplication::translate("Window", "Time and date"), QKeySequence("F5"),
-                    this, [this] {
-                        current()->insertPlainText(
-                            QLocale().toString(QDateTime::currentDateTime(), QLocale::ShortFormat));
-                    });
+    editing->addAction(edit->addAction(
+        QCoreApplication::translate("Window", "Time and date"), QKeySequence("F5"), this, [this] {
+            current()->insertPlainText(
+                QLocale().toString(QDateTime::currentDateTime(), QLocale::ShortFormat));
+        }));
 
     auto *view = commands->addMenu(QCoreApplication::translate("Window", "&View"));
     themeMenu(view);
@@ -137,6 +156,8 @@ void Window::menus() {
 void Window::changeZoom(int value) {
     current()->zoom = qBound(30, value, 500);
     current()->applyFont();
+    if (current()->markdown)
+        preview->document()->setDefaultFont(current()->font());
     refresh();
 }
 void Window::preferences(const QString &theme, bool wrap, const QMap<QString, QString> &fonts) {
@@ -157,6 +178,8 @@ void Window::preferences(const QString &theme, bool wrap, const QMap<QString, QS
             }
         }
     }
+    if (current() && current()->markdown)
+        preview->document()->setDefaultFont(current()->font());
 }
 void Window::printDocument(bool setup) {
     if (!printer)
@@ -167,5 +190,5 @@ void Window::printDocument(bool setup) {
     }
     QPrintDialog dialog(printer.get(), this);
     if (dialog.exec() == QDialog::Accepted)
-        current()->print(printer.get());
+        current()->markdown ? preview->print(printer.get()) : current()->print(printer.get());
 }

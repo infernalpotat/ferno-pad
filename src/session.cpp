@@ -1,4 +1,5 @@
 #include "session.h"
+#include "app_name.h"
 #include <QCryptographicHash>
 #include <QDir>
 #include <QJsonArray>
@@ -76,8 +77,8 @@ Session::Session(Locations locations)
         secure(dir);
     lock.setStaleLockTime(0);
     if (!lock.tryLock())
-        throw Problem{
-            QObject::tr("This session is locked. Check for another running copy of Notepad.")};
+        throw Problem{QObject::tr("This session is locked. Check for another running copy of %1.")
+                          .arg(editorName)};
     const QString state = paths.state + "/session.json";
     if (QFileInfo::exists(state)) {
         const auto data = load(state, stateVersion, {"tabs", "active", "recent"});
@@ -152,7 +153,8 @@ void Session::checkDestination(const QString &path) const {
     const auto parent = info.dir().canonicalPath();
     for (const auto &dir : {paths.state, paths.data, paths.config}) {
         if (parent == QDir(dir).canonicalPath() || info.isSymLink())
-            throw Problem{QObject::tr(
-                "Choose a file outside Notepad’s private storage, without symbolic links.")};
+            throw Problem{
+                QObject::tr("Choose a file outside %1’s private storage, without symbolic links.")
+                    .arg(editorName)};
     }
 }
