@@ -14,6 +14,7 @@
 #include <QTabBar>
 #include <QToolButton>
 #include <QtTest>
+#include <cstring>
 #include <sys/stat.h>
 #include <sys/xattr.h>
 #include <unistd.h>
@@ -48,7 +49,13 @@ enum Fault {
     Group,
     Owner,
     Stat,
-    Attributes
+    Attributes,
+    AttributeError,
+    PortalName,
+    SameSizeName,
+    MountError,
+    MissingMountId,
+    UnknownMount
 };
 thread_local Fault fault = None;
 std::atomic_bool failWorkerSync = false;
@@ -72,8 +79,34 @@ int __wrap_fstat(int fd, struct stat *s) {
         s->st_uid++;
     return fault == Stat ? -1 : result;
 }
+int __real_statx(int, const char *, int, unsigned, struct statx *);
+int __wrap_statx(int fd, const char *path, int flags, unsigned mask, struct statx *info) {
+    if (fault == MountError) {
+        errno = EPERM;
+        return -1;
+    }
+    int result = __real_statx(fd, path, flags, mask, info);
+    if (fault == MissingMountId)
+        info->stx_mask &= ~STATX_MNT_ID;
+    if (fault == UnknownMount)
+        info->stx_mnt_id = 0;
+    return result;
+}
 ssize_t __real_flistxattr(int, char *, size_t);
 ssize_t __wrap_flistxattr(int fd, char *list, size_t size) {
+    if (fault == AttributeError) {
+        errno = EACCES;
+        return -1;
+    }
+    if (fault == PortalName || fault == SameSizeName || fault == MountError ||
+        fault == MissingMountId || fault == UnknownMount) {
+        char name[] = "user.document-portal.host-path";
+        if (fault == SameSizeName)
+            name[sizeof(name) - 2] = 'x';
+        if (size >= sizeof(name))
+            std::memcpy(list, name, sizeof(name));
+        return sizeof(name);
+    }
     return fault == Attributes ? 1 : __real_flistxattr(fd, list, size);
 }
 int __real_fchown(int, uid_t, gid_t);
@@ -811,7 +844,8 @@ class Checks : public QObject {
         QVERIFY_THROWS_EXCEPTION(Problem, store(path, original, "failed"));
         QVERIFY(!chmod(QFile::encodeName(root.path()), 0700));
         for (auto failure :
-             {DataSync, Read, Write, Verify, Mode, Group, Owner, Stat, Attributes, DirectorySync}) {
+             {DataSync, Read, Write, Verify, Mode, Group, Owner, Stat, Attributes, AttributeError,
+              PortalName, SameSizeName, MountError, MissingMountId, UnknownMount, DirectorySync}) {
             {
                 QScopedValueRollback<Fault> injection(fault, failure);
                 QVERIFY_THROWS_EXCEPTION(Problem, store(path, original, "changed"));

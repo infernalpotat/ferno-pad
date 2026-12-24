@@ -53,3 +53,9 @@ Use `./verify.sh full` from the repository root. It stages the binary, desktop f
 For UI previews run `NOTEPAD_TEST_PREVIEWS=1 ./verify.sh`. Each theme renders a synthetic note under `build/`. The narrow preview checks tab overflow. For scaling run `QT_SCALE_FACTOR=1.5 ./verify.sh`. The check script exits nonzero on errors. Keep test outputs local.
 
 The editor shows affected paths and actionable errors in the current session only. To avoid retaining user filenames and text in additional files, it has no persistent application log or telemetry. Development evidence comes from isolated test output and debugger runs on synthetic data. For a report include the build revision, Qt version, desktop, operation and a synthetic reproduction. Keep documents, actual paths, session files and dumps private. See the README for recovery.
+
+## Flatpak file replacement
+
+On Linux the document portal can add a virtual host-path attribute to every file it exposes. The storage check accepts that name only when it is the entire attribute list and the descriptor's mount ID identifies a `fuse.portal` mount. No host-path value is read. Building requires Linux headers with statx and STATX_MNT_ID. Other attributes and unknown mount identities still block replacement, including when the kernel cannot report the ID or the mount table is inaccessible. See [PLAN-004](PLAN-004.md).
+
+For an optional integration test, use `python3 -IB tests/portal/check.py` on a Linux desktop with a running document portal, dbus-python, a C++20 compiler and Qt6Core development files available via pkg-config. This compiles a temporary storage probe and grants the synthetic application ID `org.example.FernoPadTest` access to three disposable documents. The test revokes those temporary exports on exit. It runs separately from the isolated offscreen suite.
