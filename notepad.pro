@@ -1,6 +1,6 @@
 include(common.pri)
 TARGET = linux-notepad
-VERSION = 0.3.1
+VERSION = 0.3.2
 DEFINES += NOTEPAD_VERSION=\\\"$$VERSION\\\"
 SOURCES += main.cpp
 # Recompile the version embedded in main.cpp when the project file changes.
