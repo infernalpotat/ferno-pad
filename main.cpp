@@ -1,6 +1,7 @@
 #include "app_name.h"
 #include "window.h"
 #include <QApplication>
+#include <QIcon>
 #include <QMessageBox>
 
 int main(int argc, char **argv) {
@@ -9,6 +10,7 @@ int main(int argc, char **argv) {
     app.setApplicationDisplayName(editorName);
     app.setApplicationVersion(QStringLiteral(NOTEPAD_VERSION));
     app.setDesktopFileName("local.notepad.Editor");
+    app.setWindowIcon(QIcon(editorIcon));
     try {
         Window window(Locations::desktop());
         for (const auto &name : app.arguments().mid(1))

@@ -16,6 +16,9 @@
   <url type="homepage">https://github.com/infernalpotat/ferno-pad</url>
   <url type="bugtracker">https://github.com/infernalpotat/ferno-pad/issues</url>
   <releases>
+    <release version="0.3.2" date="2026-12-24">
+      <description><p>Use the new Red Shift notebook and flame icon in the title bar, desktop launcher and software catalog.</p></description>
+    </release>
     <release version="0.3.1" date="2026-12-24">
       <description><p>Add signed Flatpak updates and software catalog information.</p></description>
     </release>

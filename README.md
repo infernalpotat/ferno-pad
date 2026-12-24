@@ -71,7 +71,7 @@ make -j4
 ./linux-notepad
 ```
 
-For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build directory. Keep the staged files together. The binary depends on the local Qt libraries. Rebuild against the target distribution's development packages. The Standard checks also require `desktop-file-validate` and `xmllint`.
+For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build directory. Keep the staged files together. The binary depends on the local Qt libraries. Rebuild against the target distribution's development packages. The Standard checks also require `desktop-file-validate`. The [Red Shift icon](packaging/local.notepad.Editor.png) is embedded in the binary and installed under `share/icons/hicolor/512x512/apps` for the Linux launcher and software catalog.
 
 ## Flatpak builds and releases
 
@@ -79,11 +79,11 @@ For updates in Discover or CachyOS Package Installer, follow the [one-time setup
 
 The [Flatpak workflow](.github/workflows/flatpak.yml) builds on pull requests targeting `develop` and when a GitHub release or prerelease is published. It runs the Qt tests inside the KDE SDK, installs the x86-64 bundle and checks that the editor creates its first draft. The workflow stores the bundle and checksum in the Actions run for seven days. PRs have no release upload step.
 
-For a release, set `VERSION` in [notepad.pro](notepad.pro) and add the matching newest release first in the [catalog metadata](packaging/local.notepad.Editor.metainfo.xml) before tagging. Use the matching tag, for example `v0.3.1` for `0.3.1`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
+For a release, set `VERSION` in [notepad.pro](notepad.pro) and add the matching newest release first in the [catalog metadata](packaging/local.notepad.Editor.metainfo.xml) before tagging. Use the matching tag, for example `v0.3.2` for `0.3.2`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
 
 ```sh
-sha256sum --check ferno-pad-0.3.1-x86_64.flatpak.sha256
-flatpak install --user ./ferno-pad-0.3.1-x86_64.flatpak
+sha256sum --check ferno-pad-0.3.2-x86_64.flatpak.sha256
+flatpak install --user ./ferno-pad-0.3.2-x86_64.flatpak
 flatpak run local.notepad.Editor
 ```
 
