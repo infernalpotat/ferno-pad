@@ -14,7 +14,22 @@ test "$(gpg --batch --with-colons --show-keys "$public" | awk -F: '/^pub:/{p=1} 
 mkdir site
 gpg --batch --dearmor --output site/fernopad.gpg "$public"
 ostree --repo="$repo" init --mode=archive
-flatpak build-import-bundle "$repo" "$bundle"
+# Flatpak 1.14's build-import-bundle passes a null remote to OSTree.
+# Use the bundle client in isolation and copy its exact commit, without running it.
+(
+    home=$(mktemp -d)
+    trap 'rm -rf -- "$home"' EXIT
+    export HOME="$home" GNUPGHOME="$home/gpg" XDG_RUNTIME_DIR="$home"
+    export XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config" XDG_CACHE_HOME="$home/cache"
+    export FLATPAK_USER_DIR="$home/installation"
+    flatpak install --user --noninteractive --no-deps --no-deploy --bundle "$bundle"
+    source_repo="$FLATPAK_USER_DIR/repo"
+    source_ref=$(ostree --repo="$source_repo" refs | grep ':')
+    [[ $source_ref == *:"$ref" && $source_ref != *$'\n'* ]]
+    commit=$(ostree --repo="$source_repo" rev-parse "$source_ref")
+    ostree --repo="$repo" pull-local "$source_repo" "$commit"
+    ostree --repo="$repo" refs --create="$ref" "$commit"
+)
 test "$(ostree --repo="$repo" refs)" = "$ref"
 ostree --repo="$repo" fsck
 ostree --repo="$repo" gpg-sign --gpg-homedir="$GNUPGHOME" "$ref" "$fingerprint"
