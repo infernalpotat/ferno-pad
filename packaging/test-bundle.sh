@@ -7,7 +7,7 @@ flatpak info --user --show-metadata "$app" | grep -x 'command=linux-notepad'
 flatpak run --user --command=sh --env=QT_QPA_PLATFORM=offscreen "$app" -eu -c '
     test -x /app/bin/linux-notepad
     test -s /app/share/applications/local.notepad.Editor.desktop
-    test -s /app/share/icons/hicolor/scalable/apps/local.notepad.Editor.svg
+    test -s /app/share/icons/hicolor/512x512/apps/local.notepad.Editor.png
     home=$(mktemp -d)
     export XDG_STATE_HOME="$home/state" XDG_CONFIG_HOME="$home/config" XDG_DATA_HOME="$home/data"
     /app/bin/linux-notepad &

@@ -1,6 +1,6 @@
 include(common.pri)
 TARGET = linux-notepad
-VERSION = 0.3.1
+VERSION = 0.3.2
 DEFINES += NOTEPAD_VERSION=\\\"$$VERSION\\\"
 SOURCES += main.cpp
 # Recompile the version embedded in main.cpp when the project file changes.
@@ -11,6 +11,5 @@ isEmpty(PREFIX): PREFIX = /usr
 target.path = $$PREFIX/bin
 desktop.files = packaging/local.notepad.Editor.desktop
 desktop.path = $$PREFIX/share/applications
-icon.files = packaging/local.notepad.Editor.svg
-icon.path = $$PREFIX/share/icons/hicolor/scalable/apps
+icon.path = $$PREFIX/share/icons/hicolor/512x512/apps
 INSTALLS += target desktop icon

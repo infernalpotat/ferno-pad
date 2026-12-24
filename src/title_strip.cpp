@@ -48,24 +48,6 @@ class CaptionButton final : public QToolButton {
         }
     }
 };
-QPixmap notebook() {
-    QPixmap icon(40, 40);
-    icon.setDevicePixelRatio(2);
-    icon.fill(Qt::transparent);
-    QPainter p(&icon);
-    p.setRenderHint(QPainter::Antialiasing);
-    p.setPen(Qt::NoPen);
-    p.setBrush(QColor("#219879"));
-    p.drawRoundedRect(QRectF(2, 2, 16, 17), 3, 3);
-    p.setBrush(QColor("#fafbf0"));
-    p.drawRect(QRectF(5, 5, 10, 11));
-    p.setPen(QPen(QColor("#17584c"), 1, Qt::SolidLine, Qt::RoundCap));
-    for (int x : {7, 10, 13})
-        p.drawLine(x, 3, x, 6);
-    for (int y : {9, 11, 13})
-        p.drawLine(7, y, y == 13 ? 10 : 13, y);
-    return icon;
-}
 } // namespace
 
 // Separate edge widgets avoid intercepting pointer events in the editor or menus.
@@ -101,8 +83,9 @@ TitleStrip::TitleStrip(QWidget *panel, QTabBar *tabs, QToolButton *add) : QWidge
     auto *row = new QHBoxLayout(this);
     row->setContentsMargins(0, 0, 0, 0);
     row->setSpacing(0);
-    auto *mark = new QLabel;
-    mark->setPixmap(notebook());
+    mark = new QLabel;
+    mark->setObjectName("appIcon");
+    updateIcon();
     mark->setAlignment(Qt::AlignCenter);
     mark->setFixedWidth(48);
     mark->setAttribute(Qt::WA_TransparentForMouseEvents);
@@ -132,6 +115,9 @@ TitleStrip::TitleStrip(QWidget *panel, QTabBar *tabs, QToolButton *add) : QWidge
     }
     window()->installEventFilter(this);
 }
+void TitleStrip::updateIcon() {
+    mark->setPixmap(window()->windowIcon().pixmap(QSize(22, 22), window()->devicePixelRatioF()));
+}
 void TitleStrip::syncFrame() {
     const auto label = window()->isMaximized() ? tr("Restore") : tr("Maximize");
     maximize->setAccessibleName(label);
@@ -141,6 +127,9 @@ void TitleStrip::syncFrame() {
         handle->place();
 }
 bool TitleStrip::eventFilter(QObject *object, QEvent *event) {
+    if (event->type() == QEvent::DevicePixelRatioChange ||
+        event->type() == QEvent::WindowIconChange)
+        updateIcon();
     if (event->type() == QEvent::Resize || event->type() == QEvent::Show ||
         event->type() == QEvent::WindowStateChange)
         syncFrame();

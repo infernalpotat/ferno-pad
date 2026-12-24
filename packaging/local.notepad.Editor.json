@@ -30,7 +30,7 @@
                 {"type":"file", "path":"../notepad.pro"},
                 {"type":"file", "path":"local.notepad.Editor.metainfo.xml", "dest":"packaging"},
                 {"type":"file", "path":"local.notepad.Editor.desktop", "dest":"packaging"},
-                {"type":"file", "path":"local.notepad.Editor.svg", "dest":"packaging"}
+                {"type":"file", "path":"local.notepad.Editor.png", "dest":"packaging"}
             ]
         }
     ]
