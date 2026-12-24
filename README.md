@@ -75,13 +75,15 @@ For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build
 
 ## Flatpak builds and releases
 
+For updates in Discover or CachyOS Package Installer, follow the [one-time setup for an existing bundle or a new installation](docs/UPDATES.md). Stable releases starting with 0.3.1 include catalog metadata. Manual downloads remain available.
+
 The [Flatpak workflow](.github/workflows/flatpak.yml) builds on pull requests targeting `develop` and when a GitHub release or prerelease is published. It runs the Qt tests inside the KDE SDK, installs the x86-64 bundle and checks that the editor creates its first draft. The workflow stores the bundle and checksum in the Actions run for seven days. PRs have no release upload step.
 
-For a release, set `VERSION` in [notepad.pro](notepad.pro) before tagging. Use the matching tag, for example `v0.3.0` for `0.3.0`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
+For a release, set `VERSION` in [notepad.pro](notepad.pro) and add the matching newest release first in the [catalog metadata](packaging/local.notepad.Editor.metainfo.xml) before tagging. Use the matching tag, for example `v0.3.1` for `0.3.1`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
 
 ```sh
-sha256sum --check ferno-pad-0.3.0-x86_64.flatpak.sha256
-flatpak install --user ./ferno-pad-0.3.0-x86_64.flatpak
+sha256sum --check ferno-pad-0.3.1-x86_64.flatpak.sha256
+flatpak install --user ./ferno-pad-0.3.1-x86_64.flatpak
 flatpak run local.notepad.Editor
 ```
 
