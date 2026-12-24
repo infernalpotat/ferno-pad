@@ -1,4 +1,5 @@
 #include "markdown_checks.h"
+#include "theme_names.h"
 #include "window.h"
 #include <QClipboard>
 #include <QLayout>
@@ -86,8 +87,10 @@ void MarkdownChecks::switchViews() {
     QCOMPARE(page->content(), sample);
     QVERIFY(page->flush());
     QCOMPARE(readFile(page->path()).bytes, sample.toUtf8());
-    for (QString theme : {"Light", "Charcoal", "Forest", "Midnight", "Paper"}) {
-        w.findChild<QAction *>("theme-" + theme)->trigger();
+    for (const auto &theme : themeNames) {
+        auto *action = w.findChild<QAction *>("theme-" + theme);
+        QVERIFY2(action, qPrintable(theme));
+        action->trigger();
         QApplication::processEvents();
         QCOMPARE(f.preview->palette().color(QPalette::Base), page->palette().color(QPalette::Base));
         if (qEnvironmentVariableIsSet("NOTEPAD_TEST_PREVIEWS"))

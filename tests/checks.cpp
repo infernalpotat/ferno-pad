@@ -3,6 +3,7 @@
 #include "search.h"
 #include "session.h"
 #include "storage.h"
+#include "theme_names.h"
 #include "window.h"
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -507,6 +508,26 @@ class Checks : public QObject {
         QCOMPARE(readFile(a).bytes, "now");
         QVERIFY(w.close());
     }
+    void restoreTheme() {
+        QTemporaryDir root;
+        Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
+        QString previous = "Light";
+        for (const auto &name : themeNames) {
+            Window w(paths);
+            auto *selected = w.findChild<QAction *>("theme-" + previous);
+            QVERIFY(selected && selected->isChecked());
+            auto *next = w.findChild<QAction *>("theme-" + name);
+            QVERIFY2(next, qPrintable(name));
+            next->trigger();
+            QCOMPARE(selected->isChecked(), selected == next);
+            previous = name;
+            QVERIFY(w.close());
+        }
+        Window restored(paths);
+        auto *last = restored.findChild<QAction *>("theme-" + previous);
+        QVERIFY(last && last->isChecked());
+        QVERIFY(restored.close());
+    }
     void appearance() {
         QTemporaryDir root;
         Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
@@ -532,10 +553,13 @@ class Checks : public QObject {
             QVERIFY(view);
             auto *themes = submenu(view, "Theme");
             QVERIFY(themes);
-            for (QString name : {"Light", "Midnight", "Forest", "Paper", "Charcoal"}) {
+            QSet<QRgb> canvases;
+            for (const auto &name : themeNames) {
                 auto *action = themes->findChild<QAction *>("theme-" + name);
-                QVERIFY(action);
+                QVERIFY2(action, qPrintable(name));
                 QVERIFY(themes->actions().contains(action));
+                QCOMPARE(action->text(), name);
+                QVERIFY(!action->icon().isNull());
                 action->trigger();
                 QCOMPARE(w.current()->content(), content);
                 QVERIFY(action->isChecked());
@@ -543,6 +567,11 @@ class Checks : public QObject {
                 w.layout()->setSizeConstraint(QLayout::SetNoConstraint);
                 w.show();
                 QApplication::processEvents();
+                const auto canvas = w.current()->palette().color(QPalette::Base);
+                QVERIFY2(!canvases.contains(canvas.rgb()), qPrintable(name));
+                canvases.insert(canvas.rgb());
+                if (name == "OLED Black")
+                    QCOMPARE(canvas, QColor(Qt::black));
                 const auto barImage = w.statusBar()->grab().toImage();
                 const int x = barImage.width() / 2;
                 QCOMPARE(barImage.pixelColor(x, 0), barImage.pixelColor(x, 4));

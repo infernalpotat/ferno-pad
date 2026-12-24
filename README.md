@@ -54,7 +54,12 @@ If the app reports incompatible state, stop it and preserve all three directorie
 
 Tabs share the title bar with the window controls. Click **+** beside the tabs to create a draft. Drag the empty area to move the window or double-click it to maximize or restore. Drag an edge or corner to resize. The window manager handles movement and resizing.
 
-Open **View → Theme** for Light, Charcoal, Midnight, Forest or Paper. Charcoal is the closest match to the dark reference layout. Font choices are saved by file path and follow a draft through Save As.
+Choose **View → Theme** to change the editor and Markdown preview together. FernoPad starts in Light and remembers your last choice across restarts.
+
+- **Light backgrounds** include Light, Paper, Lavender, Sea Glass, Rose, Sky and Sage.
+- **Dark backgrounds** include Charcoal, Midnight, Forest, Plum, Espresso, Ember, Deep Ocean and OLED Black. OLED Black uses a pure black writing area.
+
+Font choices are saved by file path and follow a draft through Save As.
 
 For a native build without the test tools, start in the checkout and run the following commands.
 

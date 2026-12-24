@@ -8,16 +8,38 @@ namespace {
 struct Theme {
     QString name, canvas, surface, ink, muted, hover, border, accent, title;
 };
-const Theme themes[] = {{"Light", "#ffffff", "#f3f4f6", "#202124", "#4d5562", "#e6e9ed", "#d9dce1",
-                         "#00775b", "#e5e9ee"},
-                        {"Charcoal", "#262626", "#1c2229", "#f2f2f2", "#c2c2c2", "#363636",
-                         "#454545", "#14775f", "#07121e"},
-                        {"Midnight", "#151c2d", "#101625", "#e4ecff", "#b0c1df", "#293752",
-                         "#364561", "#415fa5", "#0a1020"},
-                        {"Forest", "#172622", "#101d19", "#e4f4e9", "#b3d2c2", "#294038", "#3a554a",
-                         "#237152", "#091713"},
-                        {"Paper", "#fffaf0", "#f4ecdc", "#352d24", "#68543d", "#ebe0cd", "#daceb7",
-                         "#92532b", "#e8ddc8"}};
+const Theme themes[] = {
+    {"Light", "#ffffff", "#f3f4f6", "#202124", "#4d5562", "#e6e9ed", "#d9dce1", "#00775b",
+     "#e5e9ee"},
+    {"Paper", "#fffaf0", "#f4ecdc", "#352d24", "#68543d", "#ebe0cd", "#daceb7", "#92532b",
+     "#e8ddc8"},
+    {"Lavender", "#f8f5ff", "#eee9fb", "#302445", "#60527b", "#e4dcf8", "#d1c5e9", "#6b46b4",
+     "#e3dcf5"},
+    {"Sea Glass", "#edfbf8", "#dcf3ef", "#123a36", "#386660", "#c8eae3", "#b2d9d1", "#006e63",
+     "#cdeae5"},
+    {"Rose", "#fff5f7", "#fbe7ed", "#472335", "#794659", "#f7d7e1", "#ecbfce", "#ae335c",
+     "#f4d6e0"},
+    {"Sky", "#f1f8ff", "#e1effc", "#142e4c", "#3b5b78", "#cde4fb", "#b8d5ed", "#1763ac", "#d1e5f8"},
+    {"Sage", "#f6faec", "#eaf0dd", "#27351c", "#536440", "#dce8c8", "#c9d6b6", "#50722a",
+     "#dfe8ce"},
+
+    {"Charcoal", "#262626", "#1c2229", "#f2f2f2", "#c2c2c2", "#363636", "#454545", "#14775f",
+     "#07121e"},
+    {"Midnight", "#151c2d", "#101625", "#e4ecff", "#b0c1df", "#293752", "#364561", "#415fa5",
+     "#0a1020"},
+    {"Forest", "#172622", "#101d19", "#e4f4e9", "#b3d2c2", "#294038", "#3a554a", "#237152",
+     "#091713"},
+    {"Plum", "#291c30", "#201525", "#f8eafa", "#d8b7df", "#422c4d", "#573a61", "#a54998",
+     "#190f1e"},
+    {"Espresso", "#2c231e", "#221a16", "#f7ebd8", "#d4bda5", "#453730", "#5d493b", "#9f5e32",
+     "#1a130f"},
+    {"Ember", "#271918", "#1f1312", "#ffebe3", "#e9bcb0", "#462925", "#643a32", "#b84a2a",
+     "#160d0c"},
+    {"Deep Ocean", "#08242d", "#061a22", "#d9f8ff", "#97cfdb", "#113e4a", "#23525f", "#007c91",
+     "#031219"},
+    {"OLED Black", "#000000", "#090909", "#f5f5f5", "#bcbcbc", "#212121", "#393939", "#316fcc",
+     "#111111"},
+};
 QIcon modeIcon(const QColor &ink, bool markdown) {
     QIcon icon;
     for (auto state : {QIcon::Off, QIcon::On}) {
