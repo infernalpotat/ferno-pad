@@ -37,7 +37,17 @@ grep -Fxq "Name=FernoPad" "$home/staged/usr/share/applications/local.notepad.Edi
 xmllint --noout --nonet "$home/staged/usr/share/icons/hicolor/scalable/apps/local.notepad.Editor.svg"
 python3 -IB -m json.tool packaging/local.notepad.Editor.json >/dev/null
 python3 -IB tests/check-release.py
-for script in packaging/test-bundle.sh tests/run-offscreen.sh; do
+python3 -IB tests/check-pages.py
+python3 -IB - <<'PY'
+from pathlib import Path
+from xml.etree import ElementTree
+import re
+version = re.search(r"^VERSION = (.+)$", Path("notepad.pro").read_text(), re.M)[1]
+app = ElementTree.parse("packaging/local.notepad.Editor.metainfo.xml")
+assert app.findtext("id") == "local.notepad.Editor"
+assert app.find("releases/release").get("version") == version
+PY
+for script in packaging/*.sh tests/*.sh; do
     bash -n "$script"
 done
 build test ../../tests/checks.pro

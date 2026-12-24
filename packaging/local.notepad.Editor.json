@@ -13,7 +13,8 @@
                 "qmake -query QT_VERSION | grep '^6[.]'",
                 "qmake notepad.pro PREFIX=/app",
                 "make -j$FLATPAK_BUILDER_N_JOBS",
-                "make install"
+                "make install",
+                "install -Dm644 packaging/local.notepad.Editor.metainfo.xml /app/share/metainfo/local.notepad.Editor.metainfo.xml"
             ],
             "run-tests": true,
             "test-rule": "",
@@ -27,6 +28,7 @@
                 {"type":"file", "path":"../main.cpp"},
                 {"type":"file", "path":"../common.pri"},
                 {"type":"file", "path":"../notepad.pro"},
+                {"type":"file", "path":"local.notepad.Editor.metainfo.xml", "dest":"packaging"},
                 {"type":"file", "path":"local.notepad.Editor.desktop", "dest":"packaging"},
                 {"type":"file", "path":"local.notepad.Editor.svg", "dest":"packaging"}
             ]

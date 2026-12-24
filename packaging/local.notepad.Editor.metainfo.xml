@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>local.notepad.Editor</id>
+  <name>FernoPad</name>
+  <summary>Edit plain text and preview Markdown in tabs</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.infernalpotat">
+    <name>infernalpotat</name>
+  </developer>
+  <description>
+    <p>Write notes, find and replace text, and switch between editable text and a read-only Markdown preview. Choose a theme and set a different font for each document.</p>
+    <p>Edits save directly to open files. New tabs stay in private drafts until you choose Save As. Reopen the app to continue working on your tabs.</p>
+  </description>
+  <launchable type="desktop-id">local.notepad.Editor.desktop</launchable>
+  <url type="homepage">https://github.com/infernalpotat/ferno-pad</url>
+  <url type="bugtracker">https://github.com/infernalpotat/ferno-pad/issues</url>
+  <releases>
+    <release version="0.3.1" date="2026-12-24">
+      <description><p>Add signed Flatpak updates and software catalog information.</p></description>
+    </release>
+  </releases>
+</component>
