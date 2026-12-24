@@ -72,11 +72,11 @@ For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build
 
 The [Flatpak workflow](.github/workflows/flatpak.yml) builds on pull requests targeting `develop` and when a GitHub release or prerelease is published. It runs the Qt tests inside the KDE SDK, installs the x86-64 bundle and checks that the editor creates its first draft. The workflow stores the bundle and checksum in the Actions run for seven days. PRs have no release upload step.
 
-For a release, set `VERSION` in [notepad.pro](notepad.pro) before tagging. Use the matching tag, for example `v0.2.0` for `0.2.0`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
+For a release, set `VERSION` in [notepad.pro](notepad.pro) before tagging. Use the matching tag, for example `v0.2.1` for `0.2.1`. Publish a mutable GitHub release from a commit containing this workflow. Use the GitHub website or an authenticated local GitHub CLI. Publishing with another workflow’s default token normally won't trigger this build. The two files appear after the build passes. For example, download both assets into one directory and run
 
 ```sh
-sha256sum --check ferno-pad-0.2.0-x86_64.flatpak.sha256
-flatpak install --user ./ferno-pad-0.2.0-x86_64.flatpak
+sha256sum --check ferno-pad-0.2.1-x86_64.flatpak.sha256
+flatpak install --user ./ferno-pad-0.2.1-x86_64.flatpak
 flatpak run local.notepad.Editor
 ```
 
