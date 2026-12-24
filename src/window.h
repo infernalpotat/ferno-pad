@@ -52,9 +52,13 @@ class Window : public QMainWindow {
     void add(const QString &path);
     Page *at(int index) const;
     Page *existing(const QString &path) const;
+    void writeSession(Page *omit);
     bool record(Page *omit = nullptr);
     void remember(const QString &path);
-    void saveAs();
+    bool saveAs();
+    enum class CloseResult { Saved, Kept, Discarded, Cancelled };
+    CloseResult saveForClose(Page *page);
+    bool keepDraft(Page *page);
     void retireDraft(const QString &path, const Version &expected);
     void closeTab(int index);
     bool saveAll(bool retry);

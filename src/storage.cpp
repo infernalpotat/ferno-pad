@@ -2,6 +2,7 @@
 #include "app_name.h"
 #include <QDir>
 #include <QTemporaryFile>
+#include <cstring>
 #include <fcntl.h>
 #include <sys/stat.h>
 #include <sys/xattr.h>
@@ -24,6 +25,28 @@ struct Handle {
             "File operation failed (%1). Check permissions and available space, or use Save As.")
             .arg(QString::fromLocal8Bit(strerror(code)))};
 }
+// The document portal synthesizes this attribute on every file, including staging
+// files. Match the open descriptor's mount, never a path prefix or attribute value.
+bool replaceableMetadata(int fd) {
+    constexpr char marker[] = "user.document-portal.host-path";
+    char names[sizeof(marker)]{};
+    const auto length = flistxattr(fd, names, sizeof(names));
+    if (length == 0)
+        return true;
+    if (length != sizeof(marker) || std::memcmp(names, marker, sizeof(marker)) != 0)
+        return false;
+    struct statx info{};
+    if (statx(fd, "", AT_EMPTY_PATH, STATX_MNT_ID, &info) != 0 || !(info.stx_mask & STATX_MNT_ID))
+        return false;
+    const auto id = QByteArray::number(info.stx_mnt_id) + ' ';
+    QFile mounts("/proc/self/mountinfo");
+    if (!mounts.open(QIODevice::ReadOnly))
+        return false;
+    for (auto line = mounts.readLine(); !line.isEmpty(); line = mounts.readLine())
+        if (line.startsWith(id))
+            return line.contains(" - fuse.portal ");
+    return false;
+}
 Version inspect(int fd, bool replacing = false) {
     struct stat s{};
     if (fd < 0 || fstat(fd, &s))
@@ -31,7 +54,7 @@ Version inspect(int fd, bool replacing = false) {
     if (!S_ISREG(s.st_mode) || s.st_nlink != 1)
         throw Problem{QObject::tr("Choose a regular file without extra hard links.")};
     if (replacing && (s.st_uid != getuid() || !(s.st_mode & S_IWUSR) || (s.st_mode & 07000) ||
-                      flistxattr(fd, nullptr, 0) != 0))
+                      !replaceableMetadata(fd)))
         throw Problem{QObject::tr(
             "This file is protected or has special metadata. Use Save As to keep both copies.")};
     return {{}, s.st_dev, s.st_ino, s.st_mode, s.st_gid};

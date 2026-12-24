@@ -124,8 +124,11 @@ void Session::savePreferences(const QString &palette, const QMap<QString, QStrin
     fonts = styles;
     wrap = wrapping;
 }
+QString Session::newDraftPath() const {
+    return paths.data + "/" + QUuid::createUuid().toString(QUuid::Id128) + ".draft";
+}
 QString Session::draft(const QByteArray &bytes) const {
-    auto path = paths.data + "/" + QUuid::createUuid().toString(QUuid::Id128) + ".draft";
+    auto path = newDraftPath();
     store(path, {}, bytes);
     return path;
 }
