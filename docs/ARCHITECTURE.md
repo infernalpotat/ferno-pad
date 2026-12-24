@@ -1,4 +1,4 @@
-# Linux Notepad architecture
+# FernoPad architecture
 
 [ADR-001](ADR-001.md) records the approved design. [PLAN-001](PLAN-001.md) holds the roadmap, risk decisions, verification and debt status. The [README](../README.md) combines development, user guidance and recovery so setup and file locations have one source.
 

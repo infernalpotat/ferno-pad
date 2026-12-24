@@ -1,3 +1,4 @@
+#include "app_name.h"
 #include "title_strip.h"
 #include "window.h"
 #include <QButtonGroup>
@@ -127,7 +128,8 @@ void Window::refresh() {
     auto *page = current();
     if (!page)
         return;
-    setWindowTitle(page->windowTitle() + QCoreApplication::translate("Window", " — Notepad"));
+    setWindowTitle(
+        QCoreApplication::translate("Window", "%1 — %2").arg(page->windowTitle(), editorName));
     warning->setVisible(!page->error().isEmpty());
     warning->setText(QCoreApplication::translate("Window", "Not saved. %1").arg(page->error()));
     auto cursor = page->textCursor();

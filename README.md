@@ -1,4 +1,4 @@
-# Linux Notepad
+# FernoPad
 
 A local, tabbed plain-text editor for Linux with an optional Markdown preview. Direct autosave changes the file you opened. Use disposable examples while evaluating the project.
 

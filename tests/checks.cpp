@@ -133,6 +133,7 @@ class Checks : public QObject {
             QVERIFY(!fallback.isEmpty());
             draft->insertPlainText("Café & tea\nShopping list");
             QCOMPARE(tabs->tabText(0), "Café && tea"); // Qt escapes literal ampersands.
+            QCOMPARE(w.windowTitle(), fallback + " — FernoPad");
             draft->insertPlainText(" for Friday");
             QCOMPARE(tabs->tabText(0), "Café && tea");
             draft->moveCursor(QTextCursor::Start);
@@ -160,6 +161,7 @@ class Checks : public QObject {
         auto *tabs = restored.findChild<QTabBar *>();
         QCOMPARE(tabs->tabText(1), "Weekend plans");
         QVERIFY(restored.saveTo(dir.filePath("plans.txt"), {}));
+        QCOMPARE(restored.windowTitle(), "plans.txt — FernoPad");
         QCOMPARE(tabs->tabText(1), "plans.txt");
         restored.current()->setPlainText("New heading");
         QCOMPARE(tabs->tabText(1), "plans.txt");

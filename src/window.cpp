@@ -1,4 +1,5 @@
 #include "window.h"
+#include "app_name.h"
 #include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
@@ -324,8 +325,7 @@ void Window::closeEvent(QCloseEvent *event) {
         event->accept();
 }
 void Window::report(const QString &message) {
-    QMessageBox dialog(QMessageBox::Warning, QCoreApplication::translate("Window", "Notepad"),
-                       message, QMessageBox::Ok, this);
+    QMessageBox dialog(QMessageBox::Warning, editorName, message, QMessageBox::Ok, this);
     dialog.setTextFormat(Qt::PlainText);
     dialog.exec();
 }
