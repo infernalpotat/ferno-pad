@@ -45,3 +45,11 @@ Check the [public key](../packaging/fernopad-public.asc) fingerprint before trus
 ```text
 B77E BEAB 8661 7000 73BA AB5F 3CB7 D0DF D843 C13D
 ```
+
+## Maintaining the channel
+
+The [updates workflow](../.github/workflows/pages.yml) follows the successful Flatpak release build. Publish the newest stable release as latest, tagged `vX.Y.Z` at the current `release` branch tip. Update the app and catalog versions together. Prereleases keep their download assets but never reach the stable channel. Keep the default branch and both deployment environments restricted to `release`.
+
+The workflow checks the exact Actions artifact against both GitHub downloads, imports the app without executing it, signs a fresh repository, verifies a clean installation and catalog, and deploys a complete Pages snapshot. It checks for a newer release before deployment. If publication fails, inspect both Actions runs. Retry the failed job while the original seven-day build artifact and Pages artifact are available. If the Pages artifact expires, rerun the updates workflow while the build is available. Do not replace published binaries or move tags. For a defect, publish a higher corrected version. Check the live HTTPS source with a fresh client and an isolated previous installation. Cached files can briefly delay updates.
+
+Keep the certification key and revocation certificate backed up securely offline. Only the signing subkey belongs in the `flatpak-signing` environment secret `FLATPAK_SIGNING_SUBKEY`. Plan renewal **before 23 December 2028**. Distribute and verify the updated public key and checksum with existing clients before switching signers. On suspected exposure, stop publication and arrange a reviewed key revocation and trust reset.

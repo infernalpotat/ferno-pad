@@ -1,0 +1,107 @@
+name: Flatpak updates
+
+on:
+  workflow_run:
+    workflows: [Flatpak]
+    types: [completed]
+
+permissions: {}
+
+jobs:
+  candidate:
+    if: >-
+      github.repository == 'infernalpotat/ferno-pad' &&
+      github.ref == 'refs/heads/release' &&
+      github.event.workflow_run.repository.full_name == github.repository &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.event == 'release' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.path == '.github/workflows/flatpak.yml' &&
+      github.event.workflow_run.head_sha == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      artifact: ${{ steps.select.outputs.artifact }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - id: select
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -IB packaging/verify-release.py select
+
+  sign:
+    needs: candidate
+    if: needs.candidate.outputs.artifact != ''
+    environment: flatpak-signing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ github.event.workflow_run.id }}
+          artifact-ids: ${{ needs.candidate.outputs.artifact }}
+          merge-multiple: true
+          digest-mismatch: error
+          path: dist
+      - name: Install repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends flatpak ostree gnupg
+      - name: Verify tested files against published release
+        id: verified
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -IB packaging/verify-release.py verify
+      - name: Sign repository
+        env:
+          FLATPAK_SIGNING_SUBKEY: ${{ secrets.FLATPAK_SIGNING_SUBKEY }}
+          BUNDLE: ${{ steps.verified.outputs.bundle }}
+        run: |
+          bash packaging/sign-repository.sh "dist/$BUNDLE" \
+            B77EBEAB8661700073BAAB5F3CB7D0DFD843C13D packaging/fernopad-public.asc \
+            https://infernalpotat.github.io/ferno-pad
+      - name: Verify signed installation and catalog
+        run: bash packaging/check-repository.sh
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+
+  deploy:
+    needs: sign
+    concurrency:
+      group: flatpak-pages-stable
+      cancel-in-progress: false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Check the release is still current
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.event.workflow_run.head_branch }}
+        run: |
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/release" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/refs/tags/$TAG" --jq .sha)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name)" = "$TAG"
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

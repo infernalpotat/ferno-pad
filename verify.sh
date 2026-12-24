@@ -37,6 +37,7 @@ grep -Fxq "Name=FernoPad" "$home/staged/usr/share/applications/local.notepad.Edi
 xmllint --noout --nonet "$home/staged/usr/share/icons/hicolor/scalable/apps/local.notepad.Editor.svg"
 python3 -IB -m json.tool packaging/local.notepad.Editor.json >/dev/null
 python3 -IB tests/check-release.py
+python3 -IB tests/check-pages.py
 python3 -IB - <<'PY'
 from pathlib import Path
 from xml.etree import ElementTree

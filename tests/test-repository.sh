@@ -11,7 +11,14 @@ export HOME="$home" XDG_RUNTIME_DIR="$home" XDG_CONFIG_HOME="$home/config"
 export XDG_STATE_HOME="$home/state" XDG_DATA_HOME="$home/data" XDG_CACHE_HOME="$home/cache"
 export FLATPAK_USER_DIR="$home/installation" GNUPGHOME="$home/key"
 mkdir -m 700 "$GNUPGHOME"
-trap 'gpgconf --homedir "$home/key" --kill gpg-agent; gpgconf --kill gpg-agent; rm -rf -- "$home"' EXIT
+cleanup() {
+    local status=$?
+    gpgconf --homedir "$home/key" --kill gpg-agent || status=1
+    gpgconf --kill gpg-agent || status=1
+    rm -rf -- "$home" || status=1
+    exit "$status"
+}
+trap cleanup EXIT
 cd "$home"
 gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'FernoPad disposable fixture' rsa2048 cert 1d
 fingerprint=$(gpg --with-colons --list-keys | awk -F: '$1=="fpr" {print $10; exit}')

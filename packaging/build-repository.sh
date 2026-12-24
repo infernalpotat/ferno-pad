@@ -53,3 +53,4 @@ REF
 sed "s/@FINGERPRINT@/$fingerprint/g" "$(dirname "$0")/index.html" > site/index.html
 # Pages archives follow symlinks. Refuse anything outside regular files and directories.
 test -z "$(find site ! -type f ! -type d -print -quit)"
+chmod -R a+rX site
