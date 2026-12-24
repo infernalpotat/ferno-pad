@@ -1,6 +1,5 @@
 #include "window.h"
 #include "app_name.h"
-#include <QCloseEvent>
 #include <QCoreApplication>
 #include <QDialogButtonBox>
 #include <QFileDialog>
@@ -117,12 +116,10 @@ void Window::add(const QString &path) {
     connect(page, &Page::selectionChanged, this, &Window::refresh);
     pages->addWidget(page);
     int i = tabs->addTab(page->windowTitle());
-    if (draft) {
-        connect(page->document(), &QTextDocument::contentsChange, this, [this, page](int position) {
-            if (page->backup().isEmpty() && position < page->document()->firstBlock().length())
-                labelTab(pages->indexOf(page), false);
-        });
-    }
+    connect(page->document(), &QTextDocument::contentsChange, this, [this, page](int position) {
+        if (page->backup().isEmpty() && position < page->document()->firstBlock().length())
+            labelTab(pages->indexOf(page), false);
+    });
     auto *closeButton = new QToolButton;
     closeButton->setText("×");
     closeButton->setObjectName("closeTab");
@@ -142,9 +139,9 @@ void Window::remember(const QString &path) {
     if (history.size() > recentLimit)
         history.removeLast();
 }
-bool Window::record(Page *omit) {
+void Window::writeSession(Page *omit) {
     if (restoring)
-        return true;
+        return;
     QStringList order;
     for (int i = 0; i < tabs->count(); i++)
         if (at(i) != omit)
@@ -153,18 +150,21 @@ bool Window::record(Page *omit) {
     // A failed directory sync can leave the newer selection on disk.
     if (!sessionSavePending && order == session.tabs && active == session.active &&
         history == session.recent)
-        return true;
+        return;
+    sessionSavePending = true;
+    session.saveTabs(order, active, history);
+    sessionSavePending = false;
+}
+bool Window::record(Page *omit) {
     try {
-        session.saveTabs(order, active, history);
-        sessionSavePending = false;
+        writeSession(omit);
         return true;
     } catch (const Problem &e) {
-        sessionSavePending = true;
         report(QCoreApplication::translate("Window", "Session not saved. %1").arg(e.message));
         return false;
     }
 }
-void Window::saveAs() {
+bool Window::saveAs() {
     auto *page = current();
     QFileDialog picker(
         this, QCoreApplication::translate("Window", "Save As"), {},
@@ -174,14 +174,12 @@ void Window::saveAs() {
     picker.setOption(QFileDialog::DontConfirmOverwrite);
     picker.selectFile(page->backup().isEmpty() ? suggestedFileName(page) : page->path());
     if (picker.exec() != QDialog::Accepted)
-        return;
+        return false;
     const auto path = picker.selectedUrls().value(0).toLocalFile();
     if (path.isEmpty())
-        return;
-    if (path == current()->path()) {
-        current()->flush(true);
-        return;
-    }
+        return false;
+    if (path == page->path())
+        return page->flush(true);
     try {
         std::optional<Version> expected;
         if (QFileInfo::exists(path)) {
@@ -193,11 +191,12 @@ void Window::saveAs() {
             confirm.setTextFormat(Qt::PlainText);
             confirm.setDefaultButton(QMessageBox::Cancel);
             if (confirm.exec() != QMessageBox::Yes)
-                return;
+                return false;
         }
-        saveTo(path, expected);
+        return saveTo(path, expected);
     } catch (const Problem &e) {
         report(e.message);
+        return false;
     }
 }
 void Window::retireDraft(const QString &path, const Version &expected) {
@@ -270,12 +269,15 @@ void Window::closeTab(int index) {
     auto *page = at(index);
     if (!page)
         return;
-    if (!page->flush()) {
-        tabs->setCurrentIndex(pages->indexOf(page));
+    const auto result = saveForClose(page);
+    if (result == CloseResult::Cancelled)
+        return;
+    if (result == CloseResult::Kept) {
+        record();
         return;
     }
-    const bool draft = session.isDraft(page->path());
-    if (draft && !page->document()->isEmpty()) {
+    const bool discarded = result == CloseResult::Discarded;
+    if (!discarded && session.isDraft(page->path()) && !page->document()->isEmpty()) {
         QDialog prompt(this);
         prompt.setWindowTitle(QCoreApplication::translate("Window", "Close draft"));
         auto *layout = new QVBoxLayout(&prompt);
@@ -298,17 +300,18 @@ void Window::closeTab(int index) {
             return;
         if (answer == QDialogButtonBox::Save) {
             tabs->setCurrentIndex(pages->indexOf(page));
-            saveAs();
-            if (session.isDraft(page->path()))
+            if (!saveAs() || session.isDraft(page->path()))
                 return;
         }
     }
     if (!record(page))
         return;
-    if (session.isDraft(page->path()))
-        retireDraft(page->path(), page->lastSaved());
-    else if (QFileInfo::exists(page->backup()) && !QFile::remove(page->backup()))
-        report(QCoreApplication::translate("Window", "The private copy could not be removed."));
+    if (!discarded) {
+        if (session.isDraft(page->path()))
+            retireDraft(page->path(), page->lastSaved());
+        else if (QFileInfo::exists(page->backup()) && !QFile::remove(page->backup()))
+            report(QCoreApplication::translate("Window", "The private copy could not be removed."));
+    }
     pages->removeWidget(page);
     tabs->removeTab(index);
     labels();
@@ -317,12 +320,6 @@ void Window::closeTab(int index) {
         newTab();
     if (!current())
         close();
-}
-void Window::closeEvent(QCloseEvent *event) {
-    if (!saveAll(false) || !record())
-        event->ignore();
-    else
-        event->accept();
 }
 void Window::report(const QString &message) {
     QMessageBox dialog(QMessageBox::Warning, editorName, message, QMessageBox::Ok, this);

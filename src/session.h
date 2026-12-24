@@ -21,6 +21,8 @@ class Session {
     QMap<QString, QString> fonts;
     bool wrap = true;
 
+    // A candidate only. Create exclusively before adding it to the session.
+    QString newDraftPath() const;
     // New drafts exist on disk before returning. Recovery copies never alias user files.
     QString draft(const QByteArray &bytes = {}) const;
     QString backup(const QString &path) const;

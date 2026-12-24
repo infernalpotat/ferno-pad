@@ -1,4 +1,5 @@
 #include "markdown_checks.h"
+#include "recovery_checks.h"
 #include "search.h"
 #include "session.h"
 #include "storage.h"
@@ -14,6 +15,7 @@
 #include <QTabBar>
 #include <QToolButton>
 #include <QtTest>
+#include <cstring>
 #include <sys/stat.h>
 #include <sys/xattr.h>
 #include <unistd.h>
@@ -48,7 +50,13 @@ enum Fault {
     Group,
     Owner,
     Stat,
-    Attributes
+    Attributes,
+    AttributeError,
+    PortalName,
+    SameSizeName,
+    MountError,
+    MissingMountId,
+    UnknownMount
 };
 thread_local Fault fault = None;
 std::atomic_bool failWorkerSync = false;
@@ -72,8 +80,34 @@ int __wrap_fstat(int fd, struct stat *s) {
         s->st_uid++;
     return fault == Stat ? -1 : result;
 }
+int __real_statx(int, const char *, int, unsigned, struct statx *);
+int __wrap_statx(int fd, const char *path, int flags, unsigned mask, struct statx *info) {
+    if (fault == MountError) {
+        errno = EPERM;
+        return -1;
+    }
+    int result = __real_statx(fd, path, flags, mask, info);
+    if (fault == MissingMountId)
+        info->stx_mask &= ~STATX_MNT_ID;
+    if (fault == UnknownMount)
+        info->stx_mnt_id = 0;
+    return result;
+}
 ssize_t __real_flistxattr(int, char *, size_t);
 ssize_t __wrap_flistxattr(int fd, char *list, size_t size) {
+    if (fault == AttributeError) {
+        errno = EACCES;
+        return -1;
+    }
+    if (fault == PortalName || fault == SameSizeName || fault == MountError ||
+        fault == MissingMountId || fault == UnknownMount) {
+        char name[] = "user.document-portal.host-path";
+        if (fault == SameSizeName)
+            name[sizeof(name) - 2] = 'x';
+        if (size >= sizeof(name))
+            std::memcpy(list, name, sizeof(name));
+        return sizeof(name);
+    }
     return fault == Attributes ? 1 : __real_flistxattr(fd, list, size);
 }
 int __real_fchown(int, uid_t, gid_t);
@@ -718,7 +752,80 @@ class Checks : public QObject {
         QCOMPARE(readFile(second->path()).bytes, "AnotherAnother");
         QVERIFY(w.close());
     }
+    void recoveryRestart() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::restart();
+    }
+    void recoverySession() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::sessionFailure();
+    }
+    void recoveryRoutes() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::quitRoutes();
+    }
+    void recoveryDiscardSession() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::discardWithSessionFailure();
+    }
+    void recoveryTab() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::tabClose();
+    }
+    void recoveryDiscard() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::discard();
+    }
+    void recoverySaveAs() {
+        OffscreenDialogs sizing;
+        RecoveryChecks::saveCopy();
+    }
+    void recoveryRetry() {
+        OffscreenDialogs sizing;
+        QTemporaryDir root;
+        Window w({root.filePath("data"), root.filePath("state"), root.filePath("config")});
+        auto *page = w.current();
+        failWorkerSync = true;
+        page->setPlainText("retry");
+        const bool saved = page->flush();
+        failWorkerSync = false;
+        QVERIFY(!saved);
+        RecoveryChecks::choose(w, "retrySave");
+        QVERIFY(w.close());
+        QVERIFY(!page->pending());
+        QCOMPARE(readFile(page->path()).bytes, "retry");
+    }
+    void recoveryFullDisk() {
+        OffscreenDialogs sizing;
+        QTemporaryDir root;
+        Window w({root.filePath("data"), root.filePath("state"), root.filePath("config")});
+        auto *page = w.current();
+        const auto path = page->path();
+        store(path, readFile(path), "external");
+        page->setPlainText("local");
+        QVERIFY(!page->flush());
+        QScopedValueRollback<Fault> injection(fault, Write);
+        bool warned = false;
+        QTimer::singleShot(0, &w, [&] {
+            QTimer::singleShot(0, &w, [&] {
+                auto *box = qobject_cast<QMessageBox *>(QApplication::activeModalWidget());
+                QVERIFY(box);
+                warned = box->text().contains("Could not keep a draft");
+                box->accept();
+            });
+            auto *button = QApplication::activeModalWidget()->findChild<QPushButton *>("keepDraft");
+            QVERIFY(button);
+            button->click();
+        });
+        QVERIFY(!w.close());
+        QVERIFY(warned);
+        QCOMPARE(page->path(), path);
+        QCOMPARE(page->content(), "local");
+        QVERIFY(page->pending());
+        QCOMPARE(readFile(path).bytes, "external");
+    }
     void conflictOnQuit() {
+        OffscreenDialogs sizing;
         QTemporaryDir root;
         Locations paths{root.filePath("data"), root.filePath("state"), root.filePath("config")};
         Window w(paths);
@@ -727,7 +834,15 @@ class Checks : public QObject {
         w.openFile(file);
         store(file, initial, "external");
         w.current()->insertPlainText("local ");
+        bool prompted = false;
+        QTimer::singleShot(0, &w, [&] {
+            auto *dialog = qobject_cast<QDialog *>(QApplication::activeModalWidget());
+            QVERIFY(dialog);
+            prompted = dialog->objectName() == "saveFailure";
+            QTest::keyClick(dialog, Qt::Key_Escape);
+        });
         QVERIFY(!w.close());
+        QVERIFY(prompted);
         QVERIFY(!w.current()->error().isEmpty());
         QCOMPARE(readFile(file).bytes, "external");
         auto rescue = root.filePath("rescue");
@@ -811,7 +926,8 @@ class Checks : public QObject {
         QVERIFY_THROWS_EXCEPTION(Problem, store(path, original, "failed"));
         QVERIFY(!chmod(QFile::encodeName(root.path()), 0700));
         for (auto failure :
-             {DataSync, Read, Write, Verify, Mode, Group, Owner, Stat, Attributes, DirectorySync}) {
+             {DataSync, Read, Write, Verify, Mode, Group, Owner, Stat, Attributes, AttributeError,
+              PortalName, SameSizeName, MountError, MissingMountId, UnknownMount, DirectorySync}) {
             {
                 QScopedValueRollback<Fault> injection(fault, failure);
                 QVERIFY_THROWS_EXCEPTION(Problem, store(path, original, "changed"));

@@ -4,4 +4,4 @@ TARGET = checks
 CONFIG += console
 SOURCES += $$files($$PWD/*.cpp)
 HEADERS += $$files($$PWD/*.h)
-QMAKE_LFLAGS += -Wl,--wrap=fsync,--wrap=fstat,--wrap=flistxattr,--wrap=fchown,--wrap=fchmod,--wrap=read,--wrap=write
+QMAKE_LFLAGS += -Wl,--wrap=fsync,--wrap=fstat,--wrap=statx,--wrap=flistxattr,--wrap=fchown,--wrap=fchmod,--wrap=read,--wrap=write
