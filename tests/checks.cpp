@@ -1,3 +1,4 @@
+#include "app_name.h"
 #include "markdown_checks.h"
 #include "recovery_checks.h"
 #include "search.h"
@@ -141,6 +142,25 @@ ssize_t __wrap_write(int fd, const void *buf, size_t size) {
 class Checks : public QObject {
     Q_OBJECT
   private slots:
+    void initTestCase() {
+        QApplication::setWindowIcon(QIcon(editorIcon));
+    }
+
+    void appIcon() {
+        QTemporaryDir dir;
+        Window w({dir.filePath("data"), dir.filePath("state"), dir.filePath("config")});
+        const auto image = w.windowIcon().pixmap(QSize(512, 512), 1.0).toImage();
+        QCOMPARE(image.size(), QSize(512, 512));
+        QVERIFY(image.hasAlphaChannel());
+        QCOMPARE(image.pixelColor(0, 0).alpha(), 0);
+        auto *mark = w.findChild<QLabel *>("appIcon");
+        QVERIFY(mark);
+        const auto pixmap = mark->pixmap();
+        QVERIFY(!pixmap.isNull());
+        QCOMPARE(pixmap.toImage(),
+                 w.windowIcon().pixmap(QSize(22, 22), w.devicePixelRatioF()).toImage());
+    }
+
     void markdownSwitch() {
         MarkdownChecks::switchViews();
     }

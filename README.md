@@ -71,7 +71,7 @@ make -j4
 ./linux-notepad
 ```
 
-For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build directory. Keep the staged files together. The binary depends on the local Qt libraries. Rebuild against the target distribution's development packages. The Standard checks also require `desktop-file-validate` and `xmllint`.
+For a staging tree, run `make install INSTALL_ROOT="$PWD/stage"` from that build directory. Keep the staged files together. The binary depends on the local Qt libraries. Rebuild against the target distribution's development packages. The Standard checks also require `desktop-file-validate`. The [Red Shift icon](packaging/local.notepad.Editor.png) is embedded in the binary and installed under `share/icons/hicolor/512x512/apps` for the Linux launcher and software catalog.
 
 ## Flatpak builds and releases
 
